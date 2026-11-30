@@ -12,7 +12,8 @@ function newGame(players,settings){
  settings=Object.assign({cash:15000,maxRounds:0,auction:true,freeParkingPot:false},settings||{});
  const rn=()=>Math.random();
  const sh=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(rn()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- return {v:0,settings,players:players.map((p,i)=>({id:p.id,name:p.name,color:i,cash:settings.cash,pos:0,jail:false,jt:0,jc:0,out:false})),
+ const startedAt=Date.now();
+ return {v:0,startedAt,endsAt:settings.minutes?startedAt+settings.minutes*60000:null,settings,players:players.map((p,i)=>({id:p.id,name:p.name,color:i,cash:settings.cash,pos:0,jail:false,jt:0,jc:0,out:false})),
   own:{},turn:0,phase:'roll',dice:[0,0],again:false,dbl:0,round:1,log:[],winner:null,
   deck:{chance:sh(CHANCE.length),chest:sh(CHEST.length),ci:0,hi:0},auction:null,trade:null,debt:null,buy:null,card:null,pot:0,lastEvt:null};
 }
@@ -129,6 +130,7 @@ function apply(s,a,rng){
  const P=s.players[me];if(!P||P.out)return{ok:false,err:'مش لاعب'};
  const mine=s.turn===me;const fail=e=>({ok:false,err:e});
  const done=()=>{s.v++;return{ok:true}};
+ if(a.t==='finishClock'){if(!s.endsAt||Date.now()<s.endsAt)return fail('لسه الوقت مخلصش');finish(s,'time');return done()}
  switch(a.t){
  case 'roll':{if(!mine||s.phase!=='roll')return fail('مش دورك');
   const d1=1+Math.floor(rng()*6),d2=1+Math.floor(rng()*6);s.dice=[d1,d2];s.card=null;const dbl=d1===d2;
