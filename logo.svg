@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 440" width="400" height="440">
+<rect x="4" y="4" width="396" height="436" rx="26" fill="#151515"/><rect width="396" height="436" rx="26" fill="#ffd23f" stroke="#151515" stroke-width="5"/>
+<!-- burst -->
+<path d="M200 22l14 30 32-14-10 32 34 4-26 22 26 22-34 4 10 32-32-14-14 30-14-30-32 14 10-32-34-4 26-22-26-22 34-4-10-32 32 14z" fill="#f9d6d2" transform="translate(0,0) scale(1) translate(0,38) scale(1)" opacity="0"/>
+<g stroke="#151515" stroke-width="5" stroke-linejoin="round">
+<!-- shadow layer -->
+<g transform="translate(0,9)" fill="#d9a800">
+<path d="M200 66L330 148H70Z"/><rect x="70" y="148" width="260" height="20"/><rect x="98" y="168" width="36" height="88"/><rect x="154" y="168" width="36" height="88"/><rect x="210" y="168" width="36" height="88"/><rect x="266" y="168" width="36" height="88"/><rect x="62" y="256" width="276" height="22" rx="4"/><rect x="48" y="278" width="304" height="22" rx="4"/></g>
+<!-- main -->
+<path d="M200 66L330 148H70Z" fill="#ff4a36"/>
+<rect x="70" y="148" width="260" height="20" fill="#fff"/>
+<g fill="#fff"><rect x="98" y="168" width="36" height="88"/><rect x="154" y="168" width="36" height="88"/><rect x="210" y="168" width="36" height="88"/><rect x="266" y="168" width="36" height="88"/></g>
+<rect x="62" y="256" width="276" height="22" rx="4" fill="#fff"/><rect x="48" y="278" width="304" height="22" rx="4" fill="#fff"/>
+<!-- coin on roof -->
+<circle cx="200" cy="120" r="21" fill="#fff"/><circle cx="200" cy="120" r="12" fill="none" stroke-width="3"/>
+</g>
+<g stroke="#151515" stroke-width="5" stroke-linecap="round" fill="none"><path d="M118 196v44M174 196v44M230 196v44M286 196v44" stroke-width="0"/></g>
+<!-- die tumbling -->
+<g transform="translate(318,70) rotate(18)"><rect x="-30" y="-30" width="60" height="60" rx="13" fill="#d9a800" transform="translate(0,7)" stroke="#151515" stroke-width="5"/><rect x="-30" y="-30" width="60" height="60" rx="13" fill="#fff" stroke="#151515" stroke-width="5"/>
+<g stroke="#151515" stroke-width="3"><circle cx="-14" cy="-14" r="7" fill="#ff4a36"/><circle cx="14" cy="-14" r="7" fill="#ff4a36"/><circle cx="0" cy="0" r="7" fill="#151515"/><circle cx="-14" cy="14" r="7" fill="#ff4a36"/><circle cx="14" cy="14" r="7" fill="#ff4a36"/></g></g>
+<!-- motion lines -->
+<g stroke="#151515" stroke-width="6" stroke-linecap="round"><path d="M276 40l-22-12M290 24l-12-18M348 22l12-16"/></g>
+<!-- coins -->
+<g stroke="#151515" stroke-width="5"><ellipse cx="66" cy="318" rx="32" ry="12" fill="#0b6b5d"/><ellipse cx="66" cy="308" rx="32" ry="12" fill="#14a894"/><ellipse cx="66" cy="298" rx="32" ry="12" fill="#14a894"/></g>
+<text x="200" y="400" text-anchor="middle" font-family="Cairo,'Noto Kufi Arabic','Noto Sans Arabic',sans-serif" font-weight="900" font-size="82" fill="#151515" direction="rtl">بنك الحظ</text>
+</svg>

@@ -89,7 +89,7 @@ function render(){
  bind();
  if(ui.screen==='game'&&room&&room.state){stepTokens();botCheck()}
 }
-function homeH(){return`<div class="screen on"><div class="bgpat"></div><div class="wrap"><div class="logo">${coin}<h1>بنك الحظ</h1><p>اشتري المدن · ابني الفنادق · أفلس صحابك</p></div>
+function homeH(){return`<div class="screen on"><div class="bgpat"></div><div class="wrap"><div class="logo"><img src="logo.svg" alt="بنك الحظ"><p>اشتري المدن · ابني الفنادق · أفلس صحابك</p></div>
 <div class="panel"><h3>اسمك</h3><input id="nm" maxlength="20" placeholder="اكتب اسمك" value="${esc(ui.name)}"></div>
 <button class="btn red" data-do="create" style="font-size:18px">اعمل غرفة جديدة</button>
 <div class="row" style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="كود الغرفة" value="${esc(ui.joinCode)}" style="direction:ltr;letter-spacing:4px;text-transform:uppercase"><button class="btn alt" data-do="join" style="padding:10px 22px">ادخل</button></div>

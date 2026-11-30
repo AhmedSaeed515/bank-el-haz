@@ -98,3 +98,6 @@ body.inroom.portrait:not(.skiprot) #rot{display:flex}
 .sq .hs{height:100%;inset:0;padding:1px 2px;align-items:flex-end;pointer-events:none}.sq .hs svg{height:88%;width:auto;max-width:23%;display:block;filter:drop-shadow(0 1px 0 #0006);animation:pop .3s}.sq .hs svg.htl{max-width:80%}
 .sq .band{height:33%}
 .prow .chr,.pl .chr{width:24px;height:28px;flex:none;animation:idle 1.8s ease-in-out infinite}.prow .chr{width:20px;height:24px}
+
+.logo img{width:190px;height:auto;display:block;margin:0 auto 6px;animation:bob 3s ease-in-out infinite}
+@media(orientation:landscape){.logo img{width:110px}}
