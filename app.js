@@ -61,7 +61,7 @@ function softRefresh(){if(ui.screen!=='lobby')return;const sig=room.members.map(
 function onNew(old){const s=room.state;if(!s)return;
  const d=s.dice.join()+'|'+s.log.slice(-2).join('|');if(!s.dice[0]){if(lastDice==null)lastDice=d;return}if(d!==lastDice){const first=lastDice==null;lastDice=d;if(!first)throwDice(s.dice)}}
 function leaveLocal(){clearInterval(poll);room=null;me=-1;localStorage.removeItem('bh_room');ui.screen='home';ui.modal=null;document.body.classList.remove('inroom');history.replaceState(null,'',location.pathname);render()}
-async function leave(){if(room&&room.status==='lobby'){try{await rpc('bh_leave',{p_code:room.code})}catch(e){}}leaveLocal()}
+async function leave(){if(room&&room.status!=='lobby'&&!confirm('تخرج من اللعبة؟ تقدر ترجع بنفس كود الغرفة.'))return;if(room&&room.status==='lobby'){try{await rpc('bh_leave',{p_code:room.code})}catch(e){}}leaveLocal()}
 async function closeRoom(){if(!confirm('تقفل الغرفة للكل؟'))return;try{await rpc('bh_close',{p_code:room.code})}catch(e){}leaveLocal()}
 async function saveSettings(patch){const s=Object.assign({},room.settings,patch);try{await rpc('bh_settings',{p_code:room.code,p_settings:s});room.settings=s;render()}catch(e){toast(emsg(e))}}
 async function startGame(){const st=Object.assign({cash:15000,maxRounds:0,auction:true,bots:0},room.settings);const nb=Math.min(2,Number(st.bots)||0);
@@ -89,7 +89,7 @@ function morph(p,q){const pc=[...p.childNodes],qc=[...q.childNodes];
   [...n.attributes].forEach(at=>{if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value)});
   morph(o,n)});
  while(p.childNodes.length>qc.length)p.removeChild(p.lastChild)}
-function render(){
+function render(){document.body.classList.toggle('ingame',ui.screen==='game');
  const ae=document.activeElement;if(ui.screen==='lobby'&&ae&&(ae.tagName==='SELECT'||ae.tagName==='INPUT')){ui.pend=true;return}
  const app=$('#app');
  if(ui.screen==='home')app.innerHTML=homeH();
@@ -99,7 +99,7 @@ function render(){
  if(ui.screen==='game'&&room&&room.state){stepTokens();botCheck()}
 }
 function homeH(){return`<div class="screen on"><div class="bgpat"></div><div class="wrap"><div class="logo"><img src="logo.svg" alt="بنك الحظ"><p>اشتري المدن · ابني الفنادق · أفلس صحابك</p></div>
-<div class="panel"><h3>اسمك</h3><input id="nm" maxlength="20" placeholder="اكتب اسمك" value="${esc(ui.name)}"></div>
+${ui.resume?`<div class="panel"><h3>انت لسه في غرفة ${esc(ui.resume.code)}</h3><div class="row" style="display:flex;gap:8px"><button class="btn red" style="flex:1" data-do="resume">كمّل اللعب</button><button class="btn alt" style="flex:1" data-do="forget">انسى الغرفة</button></div></div>`:''}<div class="panel"><h3>اسمك</h3><input id="nm" maxlength="20" placeholder="اكتب اسمك" value="${esc(ui.name)}"></div>
 <button class="btn red" data-do="create" style="font-size:18px">اعمل غرفة جديدة</button>
 <div class="row" style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="كود الغرفة" value="${esc(ui.joinCode)}" style="direction:ltr;letter-spacing:4px;text-transform:uppercase"><button class="btn alt" data-do="join" style="padding:10px 22px">ادخل</button></div>
 <button class="btn alt sm" data-do="rules" style="align-self:center">طريقة اللعب</button></div></div>`}
@@ -108,7 +108,7 @@ function lobbyH(){const host=room.host===uid,S=Object.assign({cash:15000,maxRoun
  const sel=(k,opts,cur)=>`<select data-set="${k}" ${host?'':'disabled'}>${opts.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`;
  return`<div class="screen on"><div class="bgpat"></div><div class="wrap lob"><div class="lobbyL">
 <div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>كود الغرفة · شاركه مع صحابك</h3><div class="code">${room.code}</div>
-<div class="row" style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" style="flex:1" data-do="copy">نسخ الرابط</button><button class="btn alt sm" style="flex:1" data-do="leave">خروج</button></div></div>
+<div class="row" style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" style="flex:1" data-do="copy">نسخ الرابط</button><button class="btn alt sm" style="flex:1" data-do="leave">خروج</button>${host?'<button class="btn red sm" style="flex:1" data-do="closeroom">اقفل للكل</button>':''}</div></div>
 <div class="panel"><h3>إعدادات اللعبة ${host?'':'(المضيف بس اللي يغيّر)'}</h3><div class="opts">
 <div class="opt">الفلوس الابتدائية${sel('cash',[[10000,'10,000'],[15000,'15,000'],[20000,'20,000'],[30000,'30,000']],S.cash)}</div>
 <div class="opt">نهاية اللعبة${sel('maxRounds',[[0,'آخر لاعب يفضل'],[20,'20 جولة'],[40,'40 جولة'],[60,'60 جولة']],S.maxRounds)}</div>
@@ -166,7 +166,7 @@ function gameH(){const s=room.state,cp=s.players[s.turn],mine=s.turn===me;
   return`<div class="prow ${k===s.turn?'turn':''} ${p.out?'out':''} ${k===me?'me':''}">${char(k)}<div class="n">${esc(p.name)}${p.jail?' (سجن)':''}${idle?' (غايب)':''}</div><div class="mini">${mini}</div><div class="m">${fmt(p.cash)}</div></div>`}).join('');
  return`<div class="screen on" id="s-game"><div class="bgpat"></div><div class="boardwrap"><div class="board">${board}${center}</div></div>
  <div class="side"><div class="plist">${plist}</div>${actH(s,cp,mine)}<div class="logb">${s.log.slice(-8).map(l=>`<div>${l}</div>`).join('')}</div>
- <div class="row" style="display:flex;gap:6px"><button class="btn alt sm" style="flex:1" data-do="props">عقاراتي</button><button class="btn alt sm" style="flex:1" data-do="trade">تبادل${s.trade&&s.trade.to===me?' •':''}</button><button class="btn alt sm" style="flex:1" data-do="menu">القائمة</button><button class="btn alt sm" style="flex:1" data-do="fs">شاشة كاملة</button></div></div>
+ <div class="row" style="display:flex;gap:6px"><button class="btn alt sm" style="flex:1" data-do="props">عقاراتي</button><button class="btn alt sm" style="flex:1" data-do="trade">تبادل${s.trade&&s.trade.to===me?' •':''}</button><button class="btn alt sm" style="flex:1" data-do="menu">القائمة</button><button class="btn alt sm" style="flex:1" data-do="leave">خروج</button></div></div>
  ${modalH(s)}</div>`}
 function actH(s,cp,mine){const P=s.players[me];if(!P||P.out)return`<div class="act"><div class="msg">${P?'انت خرجت من اللعبة، تقدر تتفرج':'متفرج'}</div></div>`;
  if(s.phase==='over')return`<div class="act"><div class="msg">اللعبة خلصت</div></div>`;
@@ -197,7 +197,7 @@ function modalH(s){const m=ui.modal;let body='';
  if(!m)return'';
  if(m.t==='sq')return wrap(`<div class="mrow">${cardH(m.i,s)}<div class="mcol"><button class="btn alt" data-do="close">إغلاق</button></div></div>`);
  if(m.t==='rules')return wrap(`<div class="mcol"><h2>طريقة اللعب</h2><p>ارمي النرد وتحرك. اشتري المدن اللي توصلها، ولو حد وصل لمدينتك يدفعلك إيجار. لو جمعت كل مدن مجموعة لونية تقدر تبني بيوت (لحد 4) وبعدها فندق، والإيجار بيزيد. كروت "فرصة" و"صندوق الحظ" بتجيب مفاجآت. السجن بتدخله من مربع "اذهب للسجن" أو كارت أو 3 نردات متشابهة. لو مديون ومعكش فلوس بيع مباني أو ارهن عقارات، ولو مفيش حل بتفلس. بتكسب لما كل اللاعبين يفلسوا غيرك، أو بأعلى ثروة لو الغرفة محددة بعدد جولات.</p><button class="btn" data-do="close">تمام</button></div>`);
- if(m.t==='menu')return wrap(`<div class="mcol"><h2>القائمة</h2><button class="btn alt" data-do="rules">طريقة اللعب</button>${room.host===uid?'<button class="btn alt" data-do="closeroom">اقفل الغرفة للكل</button>':''}<button class="btn red" data-do="resign">انسحب (افلس)</button><button class="btn alt" data-do="close">رجوع</button></div>`);
+ if(m.t==='menu')return wrap(`<div class="mcol"><h2>القائمة</h2><button class="btn alt" data-do="rules">طريقة اللعب</button>${room.host===uid?'<button class="btn alt" data-do="closeroom">اقفل الغرفة للكل</button>':''}<button class="btn alt" data-do="fs">شاشة كاملة</button><button class="btn alt" data-do="leave">اخرج من الغرفة (ترجع بالكود)</button><button class="btn red" data-do="resign">انسحب (افلس)</button><button class="btn alt" data-do="close">رجوع</button></div>`);
  if(m.t==='props'){const mineP=E.ownedBy(s,me).sort((a,b)=>a-b);const can=s.turn===me&&(s.phase==='act'||s.phase==='roll')||s.debt&&s.debt.pi===me;const turnOnly=s.turn===me&&(s.phase==='act'||s.phase==='roll');
   return wrap(`<div class="mcol"><h2>عقاراتي · فلوسك ${fmt(s.players[me].cash)}</h2>${mineP.length?mineP.map(i=>{const q=SQ[i],o=s.own[i];const b=[];
    if(can&&q.t==='prop'){if(turnOnly&&!E.canBuild(s,me,i))b.push(`<button class="btn" data-a="build" data-i="${i}">ابني ${q.h}</button>`);if(E.canSell(s,me,i)==null)b.push(`<button class="btn alt" data-a="sell" data-i="${i}">بيع مبنى</button>`)}
@@ -238,7 +238,7 @@ function bind(){
  g('[data-send]').forEach(e=>e.onclick=()=>{const o=Object.assign({t:'offer'},c);ui.compose=null;ui.modal={t:'trade'};submit(o)});
  const jc=$('#jc');if(jc)jc.oninput=()=>ui.joinCode=jc.value;
 }
-function doIt(d){
+async function doIt(d){
  switch(d){
  case 'create':return create();case 'join':return join();case 'leave':return leave();case 'start':return startGame();
  case 'copy':{const u=location.origin+location.pathname+'?room='+room.code;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('اتنسخ الرابط')).catch(()=>prompt('انسخ الرابط',u));return}
@@ -247,6 +247,8 @@ function doIt(d){
  case 'fs':{const el=document.documentElement;try{(el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>{try{screen.orientation.lock('landscape')}catch(e){}}).catch(()=>toast('المتصفح مش بيدعم ملء الشاشة'))}catch(e){}return}
  case 'props':case 'trade':case 'menu':case 'bk':ui.modal={t:d};return render();
  case 'closeroom':return closeRoom();
+ case 'resume':{const r=ui.resume;ui.resume=null;return enter(r)}
+ case 'forget':{const r=ui.resume;ui.resume=null;localStorage.removeItem('bh_room');if(r&&r.status==='lobby'){try{await rpc('bh_leave',{p_code:r.code})}catch(e){}}return render()}
  case 'resign':if(confirm('تنسحب من اللعبة؟')){ui.modal=null;submit({t:'resign'})}return}
 }
 let botTimer=null,botKey='';
@@ -291,10 +293,11 @@ async function boot(){
   room={code:'4K7Q9M',host:'me',status:'playing',settings:g.settings,v:3,state:g,members:names.map((n,i)=>({uid:i?'u'+i:'me',name:n,seat:i,idle:0}))};me=0;
   ui.screen=qs.get('screen')||'game';ui.modal=qs.get('modal')==='sq'?{t:'sq',i:16}:qs.get('modal')==='props'?{t:'props'}:null;
   if(ui.screen==='lobby'){room.status='lobby'}document.body.classList.add('inroom');onNew(room);render();if(qs.get('clickroll'))setTimeout(()=>{const b=document.querySelector('[data-a=roll]');if(b)b.click()},100);if(qs.get('throw'))setTimeout(()=>throwDice([4,3]),50);return}
+ if(qs.get('fakeresume'))ui.resume={code:'4K7Q9M',status:'playing'};
  render();
  const saved=localStorage.getItem('bh_room');
  try{await ensureSession();
-  if(ui.joinCode&&ui.name){join()}else if(saved){const r=await rpc('bh_get',{p_code:saved,p_since:-1});enter(r)}}
+  if(ui.joinCode&&ui.name){join()}else if(saved&&!ui.joinCode){const r=await rpc('bh_get',{p_code:saved,p_since:-1});if(r.status==='playing'&&r.state&&r.state.phase==='over'){localStorage.removeItem('bh_room')}else{ui.resume=r;render()}}else if(saved&&ui.joinCode&&saved!==ui.joinCode){localStorage.removeItem('bh_room')}}
  catch(e){localStorage.removeItem('bh_room')}}
 boot();
 })();

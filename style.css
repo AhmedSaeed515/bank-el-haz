@@ -77,13 +77,13 @@ input,select{font-family:inherit;font-size:16px;background:#0e1a2b;border:2px so
 .tcols .scr{max-height:130px;overflow:auto;background:var(--card);border-radius:10px;padding:4px 8px}
 .win{text-align:center}.win h1{font-size:34px;color:var(--gold)}
 #toast{position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#e5484d;color:#fff;padding:8px 16px;border-radius:12px;font-size:13px;z-index:200;display:none;max-width:90%}
-#rot{position:fixed;inset:0;background:var(--bg);z-index:300;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px}
+#rot{position:fixed;left:8px;right:8px;top:8px;background:#102038f2;border:2px solid var(--gold);border-radius:14px;z-index:300;display:none;flex-direction:row;align-items:center;gap:10px;text-align:right;padding:8px 12px}#rot .ph{width:18px;height:30px;border-width:3px;border-radius:5px;flex:none}#rot>b,#rot>span{flex:1}#rot b{font-size:13px}#rot span{display:none}
 #rot b{font-size:24px;color:var(--gold)}#rot span{color:var(--mut);font-size:14px}
-#rot button{background:none;border:0;color:var(--mut);text-decoration:underline;font-size:13px;margin-top:14px}
+#rot button{background:#ffffff18;border:0;color:#fff;border-radius:8px;font-size:12px;padding:6px 10px;flex:none}
 .ph{width:60px;height:100px;border:5px solid var(--gold);border-radius:14px;animation:rot 2.2s ease-in-out infinite;position:relative}
 .ph::after{content:'';position:absolute;left:50%;bottom:6px;width:16px;height:3px;background:var(--gold);transform:translateX(-50%);border-radius:2px}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-body.inroom.portrait:not(.skiprot) #rot{display:flex}
+body.ingame.portrait:not(.skiprot) #rot{display:flex}
 @media(orientation:landscape) and (max-height:450px){.btn{padding:8px 10px;font-size:13px}.side{gap:4px}}
 
 .tk{position:relative;width:calc(var(--b)*.058);height:calc(var(--b)*.066);border:0;border-radius:0;box-shadow:none;margin:0 -.8%;animation:none;transform-origin:50% 100%}
@@ -132,4 +132,15 @@ body.inroom.portrait:not(.skiprot) #rot{display:flex}
  #s-game .side>.row{gap:3px!important}#s-game .side>.row .btn{font-size:10px;padding:3px 2px;box-shadow:0 2px 0 #a97a0a}
  #s-game .tk{width:calc(100dvh*.07);height:calc(100dvh*.1);margin:0 -2.5%}
  #s-game .tks{bottom:0}
+}
+
+@media(orientation:portrait){
+ :root{--b:calc(100vw - 8px)}
+ body.inroom #s-game{display:block;overflow-y:auto;overflow-x:hidden;padding:54px 4px 10px;height:100%}
+ #s-game .boardwrap{margin:0 auto}
+ #s-game .board{font-size:calc(var(--b)*.021)}
+ #s-game .tk{width:calc(var(--b)*.06);height:calc(var(--b)*.085)}
+ #s-game .side{height:auto;margin-top:8px;gap:6px}
+ #s-game .plist{flex:none;overflow:visible}
+ #s-game .logb{max-height:none}
 }
