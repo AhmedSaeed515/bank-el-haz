@@ -10,11 +10,11 @@ const RAILS=SQ.map((s,i)=>s.t==='rail'?i:-1).filter(i=>i>=0);
 const UTILS=SQ.map((s,i)=>s.t==='util'?i:-1).filter(i=>i>=0);
 
 function newGame(players,settings){
- settings=Object.assign({cash:2000,maxRounds:0,auction:true,freeParkingPot:false},settings||{});
+ settings=Object.assign({cash:2000,maxRounds:0,auction:false,freeParkingPot:false},settings||{});
  const rn=()=>Math.random();
  const sh=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(rn()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const startedAt=Date.now();
- return {v:0,startedAt,endsAt:settings.minutes?startedAt+settings.minutes*60000:null,settings,players:players.map((p,i)=>({id:p.id,name:p.name,color:i,cash:settings.cash,pos:0,jail:false,jt:0,jc:0,out:false})),
+ return {v:0,startedAt,endsAt:settings.minutes?startedAt+settings.minutes*60000:null,settings,players:players.map((p,i)=>({id:p.id,name:p.name,color:i,cash:settings.cash,pos:0,jail:false,jt:0,jc:0,out:false,lap:false})),
   own:{},club:[],turn:0,phase:'roll',dice:[0,0],again:false,dbl:0,round:1,log:[],winner:null,
   deck:{chance:sh(CHANCE.length),chest:sh(CHEST.length),ci:0,hi:0},auction:null,trade:null,debt:null,buy:null,card:null,pot:0,lastEvt:null};
 }
@@ -35,13 +35,14 @@ function pay(s,pi,amt,to,reason){// to: player index or null(bank)
  const p=s.players[pi];
  if(p.cash>=amt){p.cash-=amt;if(to!=null)s.players[to].cash+=amt;else if(s.settings.freeParkingPot)s.pot+=amt;return true}
  s.debt={pi,amt,to,reason};s.phase='debt';log(s,`${p.name} مديون بـ ${amt} ${reason||''} ولازم يجيب فلوس`);return false}
-function passGo(s,pi){s.players[pi].cash+=GO_SALARY;log(s,`${s.players[pi].name} عدى انطلاق واستلم ${GO_SALARY}`)}
+function passGo(s,pi){s.players[pi].lap=true;s.players[pi].cash+=GO_SALARY;log(s,`${s.players[pi].name} عدى انطلاق واستلم ${GO_SALARY}`)}
 function moveTo(s,pi,dest,collect){const p=s.players[pi];if(collect&&(dest<p.pos||dest===0&&p.pos!==0))passGo(s,pi);p.pos=dest}
 function land(s,pi,mult,rng){// resolve landing square; sets phase
  const p=s.players[pi],q=SQ[p.pos],i=p.pos;s.phase='act';
  switch(q.t){
  case 'prop':case 'rail':case 'util':{
   const o=s.own[i];
+  if(!o&&!p.lap){log(s,`${p.name} وقف على ${q.n}: اللفة الأولى مفيش شراء`);return}
   if(!o){s.phase='buy';s.buy={i};log(s,`${p.name} وقف على ${q.n} (${q.p})`);return}
   if(o.o===pi){log(s,`${p.name} وقف على ملكه ${q.n}`);return}
   let r=rentOf(s,i,s.dice);if(mult)r*=mult;
@@ -50,7 +51,7 @@ function land(s,pi,mult,rng){// resolve landing square; sets phase
  case 'gojail':sendJail(s,pi);return;
  case 'chance':case 'chest':drawCard(s,pi,q.t,rng);return;
  case 'luck':s.phase='buy';s.buy={i,luck:true};log(s,`${p.name} وقف على ${q.n}: اسحب كارتين بـ ${q.p}`);return;
- case 'club':{const c=s.club||(s.club=[]);if(c.includes(pi)){log(s,`${p.name} وقف في ناديه ${q.n}`);return}if(c.length<2){s.phase='buy';s.buy={i,club:true};log(s,`${p.name} وقف على ${q.n}: اشتراك ${q.p}`);return}log(s,`${p.name} غير مشترك في ${q.n}: يدفع ${q.fee}`);pay(s,pi,q.fee,null,'النادي');return}
+ case 'club':{const c=s.club||(s.club=[]);if(c.includes(pi)){log(s,`${p.name} وقف في ناديه ${q.n}`);return}if(!p.lap){log(s,`${p.name} وقف على ${q.n}: اللفة الأولى مفيش اشتراك`);return}if(c.length<2){s.phase='buy';s.buy={i,club:true};log(s,`${p.name} وقف على ${q.n}: اشتراك ${q.p}`);return}log(s,`${p.name} غير مشترك في ${q.n}: يدفع ${q.fee}`);pay(s,pi,q.fee,null,'النادي');return}
  case 'park':if(s.settings.freeParkingPot&&s.pot>0){p.cash+=s.pot;log(s,`${p.name} أخد جوايز الاستراحة ${s.pot}`);s.pot=0}return;
  default:return}}
 function sendJail(s,pi){const p=s.players[pi];p.pos=JAIL_POS;p.jail=true;p.jt=0;s.again=false;s.dbl=0;log(s,`${p.name} راح السجن`);s.phase='act'}
