@@ -82,7 +82,7 @@ function leaveLocal(){clearInterval(poll);room=null;me=-1;localStorage.removeIte
 async function leave(){if(room&&room.status!=='lobby'&&!confirm('تخرج من اللعبة؟ تقدر ترجع بنفس كود الغرفة.'))return;if(room&&room.status==='lobby'){try{await rpc('bh_leave',{p_code:room.code})}catch(e){}}leaveLocal()}
 async function closeRoom(){if(!confirm('تقفل الغرفة للكل؟'))return;try{await rpc('bh_close',{p_code:room.code})}catch(e){}leaveLocal()}
 async function saveSettings(patch){const s=Object.assign({},room.settings,patch);try{await rpc('bh_settings',{p_code:room.code,p_settings:s});room.settings=s;render()}catch(e){toast(emsg(e))}}
-async function startGame(){const st=Object.assign({cash:2000,maxRounds:0,auction:true,bots:0,timer:0},room.settings);const nb=Math.min(2,Number(st.bots)||0);
+async function startGame(){const st=Object.assign({cash:2000,maxRounds:0,auction:false,bots:0,timer:0},room.settings);const nb=Math.min(2,Number(st.bots)||0);
  const pls=room.members.map(m=>({id:m.uid,name:m.name}));for(let j=0;j<nb;j++)pls.push({id:'bot'+(j+1),name:'روبوت '+(j+1)});
  const g=E.newGame(pls,st);
  try{enter(await rpc('bh_start',{p_code:room.code,p_state:g}))}catch(e){toast(emsg(e))}}
@@ -122,7 +122,7 @@ ${ui.resume?`<div class="panel"><h3>انت لسه في غرفة ${esc(ui.resume.
 <div class="row" style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="كود الغرفة" value="${esc(ui.joinCode)}" style="direction:ltr;letter-spacing:4px;text-transform:uppercase"><button class="btn alt" data-do="join" style="padding:10px 22px">ادخل</button></div>
 <button class="btn alt sm" data-do="rules" style="align-self:center">طريقة اللعب</button></div></div>`}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function lobbyH(){const host=room.host===uid,S=Object.assign({cash:2000,maxRounds:0,auction:true,bots:0,timer:0},room.settings);const nb=Number(S.bots)||0,tot=room.members.length+nb;
+function lobbyH(){const host=room.host===uid,S=Object.assign({cash:2000,maxRounds:0,auction:false,bots:0,timer:0},room.settings);const nb=Number(S.bots)||0,tot=room.members.length+nb;
  const sel=(k,opts,cur)=>`<select data-set="${k}" ${host?'':'disabled'}>${opts.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`;
  return`<div class="screen on"><div class="bgpat"></div><div class="wrap lob"><div class="lobbyL">
 <div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>كود الغرفة · شاركه مع صحابك</h3><div class="code">${room.code}</div>
@@ -132,7 +132,7 @@ function lobbyH(){const host=room.host===uid,S=Object.assign({cash:2000,maxRound
 <div class="opt">نهاية اللعبة${sel('maxRounds',[[0,'آخر لاعب يفضل'],[20,'20 جولة'],[40,'40 جولة'],[60,'60 جولة']],S.maxRounds)}</div>
 <div class="opt">مدة اللعبة${sel('minutes',[[0,'بدون حد'],[10,'10 دقايق'],[20,'20 دقيقة'],[30,'30 دقيقة'],[60,'60 دقيقة']],S.minutes||0)}</div>
 <div class="opt">وقت الدور${sel('timer',[[0,'بدون'],[20,'20 ثانية'],[30,'30 ثانية'],[45,'45 ثانية'],[60,'60 ثانية']],S.timer||0)}</div>
-<div class="opt">المزاد على العقار${sel('auction',[[true,'شغال'],[false,'مقفول']],S.auction)}</div></div></div></div>
+<div class="opt">المزاد على العقار${sel('auction',[[true,'تخطي يفتح مزاد'],[false,'تخطي عادي']],S.auction)}</div></div></div></div>
 <div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>اللاعبين (${tot} من 6)</h3>
 ${room.members.map((m,k)=>`<div class="pl">${char(k)}<div class="nm">${esc(m.name)}${m.uid===uid?' (انت)':''}</div>${m.uid===room.host?'<span class="tag host">المضيف</span>':''}</div>`).join('')}
 ${Array.from({length:nb},(_,j)=>`<div class="pl">${char(room.members.length+j)}<div class="nm">روبوت ${j+1}</div><span class="tag">روبوت</span></div>`).join('')}
@@ -199,7 +199,7 @@ function actH(s,cp,mine){const P=s.players[me];if(!P||P.out)return`<div class="a
  if(s.phase==='debt'){if(s.debt.pi===me)return`<div class="act"><div class="msg">عليك دين <b>${fmt(s.debt.amt)}</b> وفلوسك ${fmt(P.cash)}. بيع أو ارهن عقارات</div><div class="row"><button class="btn alt" data-do="props">عقاراتي</button><button class="btn ${P.cash>=s.debt.amt?'':'dis'}" data-a="payDebt">سدد</button><button class="btn red" data-do="bk">أفلس</button></div></div>`;
   return`<div class="act"><div class="msg">${esc(s.players[s.debt.pi].name)} بيجيب فلوس لسداد دين…</div>${idleOf(s.debt.pi)?afkBtn(s.debt.pi):''}</div>`}
  if(s.phase==='auction')return`<div class="act"><div class="msg">مزاد على <b>${SQ[s.auction.i].n}</b></div></div>`;
- if(s.phase==='buy'){if(mine)return`<div class="act"><div class="msg">وقفت على <b>${SQ[s.buy.i].n}</b></div><div class="row"><button class="btn red ${P.cash>=SQ[s.buy.i].p?'':'dis'}" data-a="buy">${SQ[s.buy.i].t==='luck'?'اسحب كارتين':SQ[s.buy.i].t==='club'?'اشترك':'اشتري'} ${fmt(SQ[s.buy.i].p)}</button><button class="btn alt" data-a="decline">${SQ[s.buy.i].t==='club'?'ادفع '+SQ[s.buy.i].fee:SQ[s.buy.i].t==='luck'?'سيبه':s.settings.auction?'مزاد':'سيبه'}</button></div></div>`;
+ if(s.phase==='buy'){if(mine)return`<div class="act"><div class="msg">وقفت على <b>${SQ[s.buy.i].n}</b></div><div class="row"><button class="btn red ${P.cash>=SQ[s.buy.i].p?'':'dis'}" data-a="buy">${SQ[s.buy.i].t==='luck'?'اسحب كارتين':SQ[s.buy.i].t==='club'?'اشترك':'اشتري'} ${fmt(SQ[s.buy.i].p)}</button><button class="btn alt" data-a="decline">${SQ[s.buy.i].t==='club'?'ادفع '+SQ[s.buy.i].fee:SQ[s.buy.i].t==='luck'?'تخطي':s.settings.auction?'تخطي (مزاد)':'تخطي'}</button></div></div>`;
   return`<div class="act"><div class="msg">${esc(cp.name)} بيقرر يشتري ولا لأ…</div>${idleOf(s.turn)?afkBtn(s.turn):''}</div>`}
  if(!mine)return`<div class="act"><div class="msg">دور <b>${esc(cp.name)}</b></div>${idleOf(s.turn)?afkBtn(s.turn):''}</div>`;
  if(s.phase==='roll'){const j=P.jail;return`<div class="act"><div class="msg">${j?'انت في السجن':'دورك'}${s.again?' · رمية تانية':''}</div><div class="row"><button class="btn red" data-a="roll">${j?'ارمي (مزدوج يخرجك)':'ارمي النرد'}</button></div>${j?`<div class="row"><button class="btn alt ${P.cash>=50?'':'dis'}" data-a="payJail">ادفع 50</button><button class="btn alt ${P.jc?'':'dis'}" data-a="jailCard">كارت خروج (${P.jc})</button></div>`:''}</div>`}
@@ -219,7 +219,7 @@ function modalH(s){const m=ui.modal;let body='';
  if(s.phase==='auction'){const a=s.auction,q=SQ[a.i],my=a.turn===me,P=s.players[me];
   return wrap(`<div class="mrow">${cardH(a.i,s)}<div class="mcol"><h2>مزاد: ${q.n}</h2><p>أعلى عرض: <b style="color:var(--gold)">${a.hi!=null?fmt(a.bid)+' من '+esc(s.players[a.hi].name):'لسه مفيش'}</b><br>الدور على: <b>${a.turn>=0?esc(s.players[a.turn].name):'-'}</b></p>
   ${my?`<div class="row" style="display:flex;gap:6px">${[5,25,50].map(x=>`<button class="btn ${P.cash>=a.bid+x?'':'dis'}" data-bid="${a.bid+x}">${fmt(a.bid+x)}</button>`).join('')}</div><button class="btn alt" data-a="passBid">انسحب</button>`:`<p>استنى دورك…</p>${a.turn>=0&&room.members[a.turn]&&room.members[a.turn].idle>40?afkBtn(a.turn):''}`}</div></div>`)}
- if(s.phase==='buy'&&s.turn===me&&!m)return wrap(`<div class="mrow">${cardH(s.buy.i,s)}<div class="mcol"><h2>${SQ[s.buy.i].n}</h2><p>السعر ${fmt(SQ[s.buy.i].p)} · فلوسك ${fmt(s.players[me].cash)}</p><button class="btn red ${s.players[me].cash>=SQ[s.buy.i].p?'':'dis'}" data-a="buy">${SQ[s.buy.i].t==='luck'?'اسحب كارتين':SQ[s.buy.i].t==='club'?'اشترك':'اشتري'}</button><button class="btn alt" data-a="decline">${SQ[s.buy.i].t==='club'?'ادفع '+SQ[s.buy.i].fee:SQ[s.buy.i].t==='luck'?'سيبه':s.settings.auction?'اعمل مزاد':'سيبه'}</button></div></div>`);
+ if(s.phase==='buy'&&s.turn===me&&!m)return wrap(`<div class="mrow">${cardH(s.buy.i,s)}<div class="mcol"><h2>${SQ[s.buy.i].n}</h2><p>السعر ${fmt(SQ[s.buy.i].p)} · فلوسك ${fmt(s.players[me].cash)}</p><button class="btn red ${s.players[me].cash>=SQ[s.buy.i].p?'':'dis'}" data-a="buy">${SQ[s.buy.i].t==='luck'?'اسحب كارتين':SQ[s.buy.i].t==='club'?'اشترك':'اشتري'}</button><button class="btn alt" data-a="decline">${SQ[s.buy.i].t==='club'?'ادفع '+SQ[s.buy.i].fee:SQ[s.buy.i].t==='luck'?'تخطي':s.settings.auction?'تخطي (مزاد)':'تخطي'}</button></div></div>`);
  if(!m)return'';
  if(m.t==='sq')return wrap(`<div class="mrow">${cardH(m.i,s)}<div class="mcol"><button class="btn alt" data-do="close">إغلاق</button></div></div>`);
  if(m.t==='menu')return wrap(`<div class="mcol"><h2>القائمة</h2><button class="btn alt" data-do="rules">طريقة اللعب</button>${room.host===uid?'<button class="btn alt" data-do="closeroom">اقفل الغرفة للكل</button>':''}<button class="btn alt" data-do="fs">شاشة كاملة</button><button class="btn alt" data-do="leave">اخرج من الغرفة (ترجع بالكود)</button><button class="btn red" data-do="resign">انسحب (افلس)</button><button class="btn alt" data-do="close">رجوع</button></div>`);
