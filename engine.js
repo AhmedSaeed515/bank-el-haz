@@ -179,7 +179,7 @@ function apply(s,a,rng){
   log(s,`${P.name} سدد الدين`);afterDebt(s);return done()}
  case 'bankrupt':{if(!s.debt||s.debt.pi!==me)return fail('مش مديون');let available=P.cash;for(const i of ownedBy(s,me)){const o=s.own[i];available+=(o.h||0)*(SQ[i].h||0)/2;if(!o.m)available+=SQ[i].p/2}if(available>=s.debt.amt)return fail('تقدر تسدد: بيع المباني وارهن العقارات الأول');bankrupt(s,me,s.debt.each?null:s.debt.to);return done()}
  case 'resign':{if(s.phase==='debt'&&s.debt.pi===me){bankrupt(s,me,s.debt.to);return done()}
-  bankrupt(s,me,null);if(s.phase==='auction')auctionCheck(s);return done()}
+  bankrupt(s,me,null);if(s.phase==='auction'&&s.auction)auctionCheck(s);return done()}
  case 'offer':{if(s.phase==='over'||s.phase==='debt'||s.phase==='auction'||s.trade)return fail('مش ممكن دلوقتي');const to=a.to;if(to===me||!s.players[to])return fail('لاعب غلط');
   const t={from:me,to,gc:cleanInt(a.gc,1e9),rc:cleanInt(a.rc,1e9),gp:(a.gp||[]).map(Number),rp:(a.rp||[]).map(Number),gj:cleanInt(a.gj,9),rj:cleanInt(a.rj,9)};
   const e=validTrade(s,t);if(e)return fail(e);s.trade=t;log(s,`${P.name} عرض تبادل على ${s.players[to].name}`);return done()}
