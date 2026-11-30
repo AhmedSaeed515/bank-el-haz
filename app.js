@@ -5,7 +5,7 @@ const PC=['#e5484d','#12a594','#f5b82e','#3e8cf0','#46c35f','#ff7a3d'],PN=['أح
 const $=s=>document.querySelector(s);const fmt=n=>Number(n).toLocaleString('en');
 const qs=new URLSearchParams(location.search),DEMO=qs.has('demo');
 let ui={screen:'home',modal:null,name:localStorage.getItem('bh_name')||'',joinCode:(qs.get('room')||'').toUpperCase(),compose:null,seen:0,sel:null,err:''};
-let room=null,uid=null,sess=null,me=-1,poll=null,busy=false,lastDice='';
+let room=null,uid=null,sess=null,me=-1,poll=null,busy=false,lastDice=null;
 const pawn=c=>`<svg class="pawn" viewBox="0 0 30 30"><ellipse cx="15" cy="26" rx="9" ry="3" fill="#0006"/><path d="M15 3a6 6 0 0 1 3 11c4 2 7 6 7 11H5c0-5 3-9 7-11a6 6 0 0 1 3-11z" fill="${c}" stroke="#fff" stroke-width="1.6"/></svg>`;
 const coin=`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f0b429" stroke="#7a5605" stroke-width="5"/><circle cx="50" cy="50" r="33" fill="none" stroke="#a97a0a" stroke-width="3" stroke-dasharray="4 4"/><path d="M34 68V34l16 20 16-20v34" fill="none" stroke="#1a2233" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const icons={go:`<svg class="ic" viewBox="0 0 40 40"><path d="M6 20h24M22 10l10 10-10 10" stroke="#c0392b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -18,7 +18,7 @@ jail:`<svg class="ic" viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="2
 park:`<svg class="ic" viewBox="0 0 40 40"><path d="M8 32c0-8 4-12 12-12s12 4 12 12z" fill="#e67e22"/><path d="M20 4c4 5 8 8 0 16-8-8-4-11 0-16z" fill="#2fbf5b"/></svg>`,
 gojail:`<svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#e5484d" stroke="#1a2233" stroke-width="2.5"/><path d="M12 20h16M22 14l6 6-6 6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>`};
 const SKIN='#ffd9a8',OL='#1a2233';
-function char(k){const c=k<0?'#35507a':PC[k];const H={
+function char2(k){const c=k<0?'#35507a':PC[k];const H={
 0:`<path d="M7 11.5a8 8 0 0 1 16 0z" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="14" y="10" width="13" height="2.6" rx="1.3" fill="${c}" stroke="${OL}" stroke-width=".8"/>`,
 1:`<path d="M7 13a8 8 0 0 1 16 0" stroke="${c}" stroke-width="2.2" fill="none"/><rect x="4.5" y="11" width="3.5" height="7" rx="1.6" fill="${c}" stroke="${OL}" stroke-width=".8"/><rect x="22" y="11" width="3.5" height="7" rx="1.6" fill="${c}" stroke="${OL}" stroke-width=".8"/>`,
 2:`<rect x="10" y="0.5" width="10" height="8.5" rx="1" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="6.5" y="8" width="17" height="2.6" rx="1.3" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="10" y="6.3" width="10" height="1.8" fill="#fff"/>`,
@@ -47,7 +47,7 @@ const ERR={no_room:'الغرفة مش موجودة',started:'اللعبة بدأ
 const emsg=e=>ERR[e.message]||e.message;
 // ---------- room lifecycle
 function setRoom(r){room=r;me=r.members.findIndex(m=>m.uid===uid)}
-async function enter(r){setRoom(r);localStorage.setItem('bh_room',r.code);ui.screen=r.status==='lobby'?'lobby':'game';document.body.classList.add('inroom');startPoll();render()}
+async function enter(r){setRoom(r);if(room.state)onNew(room);localStorage.setItem('bh_room',r.code);ui.screen=r.status==='lobby'?'lobby':'game';document.body.classList.add('inroom');startPoll();render()}
 async function create(){const n=cleanName();if(!n)return;try{enter(await rpc('bh_create',{p_name:n}))}catch(e){toast(emsg(e))}}
 async function join(){const n=cleanName();if(!n)return;const c=(ui.joinCode||'').trim().toUpperCase();if(c.length<4)return toast('اكتب كود الغرفة');try{enter(await rpc('bh_join',{p_code:c,p_name:n}))}catch(e){toast(emsg(e))}}
 function cleanName(){const n=($('#nm')?$('#nm').value:ui.name).trim().slice(0,20);if(!n){toast('اكتب اسمك الأول');return''}ui.name=n;localStorage.setItem('bh_name',n);return n}
@@ -59,7 +59,7 @@ async function tick(){if(!room||busy||DEMO)return;
  catch(e){if(['not_member','no_room'].includes(e.message)){leaveLocal();toast('الغرفة اتقفلت')}}}
 function softRefresh(){if(ui.screen!=='lobby')return;const sig=room.members.map(m=>m.uid+m.name).join()+room.host;if(sig!==ui.sig){ui.sig=sig;render()}}
 function onNew(old){const s=room.state;if(!s)return;
- const d=s.dice.join();if(d!==lastDice&&s.dice[0]){lastDice=d;ui.roll=true;setTimeout(()=>{ui.roll=false;const el=document.querySelector('.dice');if(el)el.classList.remove('roll')},600)}}
+ const d=s.dice.join()+'|'+s.log.slice(-2).join('|');if(!s.dice[0]){if(lastDice==null)lastDice=d;return}if(d!==lastDice){const first=lastDice==null;lastDice=d;if(!first)throwDice(s.dice)}}
 function leaveLocal(){clearInterval(poll);room=null;me=-1;localStorage.removeItem('bh_room');ui.screen='home';ui.modal=null;document.body.classList.remove('inroom');history.replaceState(null,'',location.pathname);render()}
 async function leave(){if(room&&room.status==='lobby'){try{await rpc('bh_leave',{p_code:room.code})}catch(e){}}leaveLocal()}
 async function closeRoom(){if(!confirm('تقفل الغرفة للكل؟'))return;try{await rpc('bh_close',{p_code:room.code})}catch(e){}leaveLocal()}
@@ -70,7 +70,7 @@ async function startGame(){const st=Object.assign({cash:15000,maxRounds:0,auctio
  try{enter(await rpc('bh_start',{p_code:room.code,p_state:g}))}catch(e){toast(emsg(e))}}
 async function submit(action,as){
  const who=as==null?me:as;
- if(DEMO){const r=E.apply(room.state,Object.assign({p:who},action));if(!r.ok)toast(r.err);render();return}
+ if(DEMO){const r=E.apply(room.state,Object.assign({p:who},action));if(!r.ok)toast(r.err);onNew(room);render();return}
  if(busy)return;busy=true;
  try{const s=JSON.parse(JSON.stringify(room.state));const r=E.apply(s,Object.assign({p:who},action));
   if(!r.ok){if(as==null)toast(r.err);busy=false;return}
@@ -80,12 +80,21 @@ async function submit(action,as){
  }catch(e){toast(emsg(e))}
  busy=false;render()}
 // ---------- render
+function morph(p,q){const pc=[...p.childNodes],qc=[...q.childNodes];
+ qc.forEach((n,i)=>{const o=pc[i];
+  if(!o){p.appendChild(document.importNode(n,true));return}
+  if(o.nodeType!==n.nodeType||o.nodeName!==n.nodeName){p.replaceChild(document.importNode(n,true),o);return}
+  if(n.nodeType!==1){if(o.data!==n.data)o.data=n.data;return}
+  [...o.attributes].forEach(at=>{if(!n.hasAttribute(at.name))o.removeAttribute(at.name)});
+  [...n.attributes].forEach(at=>{if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value)});
+  morph(o,n)});
+ while(p.childNodes.length>qc.length)p.removeChild(p.lastChild)}
 function render(){
  const ae=document.activeElement;if(ui.screen==='lobby'&&ae&&(ae.tagName==='SELECT'||ae.tagName==='INPUT')){ui.pend=true;return}
  const app=$('#app');
  if(ui.screen==='home')app.innerHTML=homeH();
  else if(ui.screen==='lobby')app.innerHTML=lobbyH();
- else app.innerHTML=gameH();
+ else{const h=gameH(),pg=app.firstElementChild&&app.firstElementChild.id==='s-game';if(pg){const t=document.createElement('template');t.innerHTML=h;morph(app,t.content)}else app.innerHTML=h}
  bind();
  if(ui.screen==='game'&&room&&room.state){stepTokens();botCheck()}
 }
@@ -120,9 +129,35 @@ function sqH(i,s){const q=SQ[i],o=s.own[i];const corner=[0,10,20,30].includes(i)
  if(tk)h+=`<div class="tks">${tk}</div>`;
  const[r,c]=pos(i);return`<div class="sq ${corner?'corner':''} ${o&&o.m?'mort':''}" style="grid-row:${r};grid-column:${c}" data-sq="${i}">${h}</div>`}
 function pos(i){let r,c;if(i<=10){r=11;c=11-i}else if(i<=20){c=1;r=11-(i-10)}else if(i<=30){r=1;c=1+(i-20)}else{c=11;r=1+(i-30)}return[r,c]}
-function dieF(n){const P={0:[],1:[[50,50]],2:[[25,25],[75,75]],3:[[25,25],[50,50],[75,75]],4:[[25,25],[75,25],[25,75],[75,75]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],6:[[25,22],[75,22],[25,50],[75,50],[25,78],[75,78]]};return`<div class="die">${P[n].map(([x,y])=>`<i style="left:${x-10}%;top:${y-10}%"></i>`).join('')}</div>`}
+
+function shade(h,f){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f<0?0:255,p=Math.abs(f);r=Math.round((t-r)*p+r);g=Math.round((t-g)*p+g);b=Math.round((t-b)*p+b);return'#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}
+(function(){let d='<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>';
+ PC.forEach((c,k)=>{d+=`<radialGradient id="b${k}" cx=".33" cy=".28" r=".95"><stop offset="0" stop-color="${shade(c,.6)}"/><stop offset=".42" stop-color="${c}"/><stop offset="1" stop-color="${shade(c,-.5)}"/></radialGradient>`});
+ d+='<radialGradient id="sk" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff2de"/><stop offset=".45" stop-color="#ffd2a0"/><stop offset="1" stop-color="#d28f58"/></radialGradient><linearGradient id="bs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5166"/><stop offset="1" stop-color="#151925"/></linearGradient><radialGradient id="sh"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><radialGradient id="hl"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="wh" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9c3d6"/></radialGradient></defs></svg>';
+ document.body.insertAdjacentHTML('beforeend',d)})();
+function char3(k){const c=PC[k],f=`url(#b${k})`,dk=shade(c,-.55);const H={
+0:`<path d="M15.5 23C14 5 46 5 44.5 23Z" fill="${f}" stroke="${dk}" stroke-width="1"/><path d="M29 22.5h20q3.5 0 3.5 2.6t-3.5 2.6H29z" fill="${f}" stroke="${dk}" stroke-width="1"/><circle cx="30" cy="8.6" r="2" fill="${shade(c,.5)}"/><ellipse cx="24" cy="12" rx="5" ry="2.4" transform="rotate(-25 24 12)" fill="url(#hl)"/>`,
+1:`<path d="M14.5 29C13 6 47 6 45.5 29" stroke="${dk}" stroke-width="4.6" fill="none"/><path d="M14.5 29C13 6 47 6 45.5 29" stroke="${f}" stroke-width="3" fill="none"/><rect x="10" y="25" width="8" height="13" rx="3.6" fill="${f}" stroke="${dk}" stroke-width="1"/><rect x="42" y="25" width="8" height="13" rx="3.6" fill="${f}" stroke="${dk}" stroke-width="1"/><ellipse cx="13" cy="29" rx="1.6" ry="3" fill="url(#hl)"/>`,
+2:`<path d="M15.5 22C14 4 46 4 44.5 22Z" fill="${f}" stroke="${dk}" stroke-width="1"/><rect x="12" y="19.5" width="36" height="5" rx="2.5" fill="${f}" stroke="${dk}" stroke-width="1"/><rect x="26.5" y="6" width="7" height="15" rx="2.5" fill="${shade(c,.25)}" stroke="${dk}" stroke-width=".8"/><ellipse cx="22" cy="12" rx="4.5" ry="2.4" transform="rotate(-30 22 12)" fill="url(#hl)"/>`,
+3:`<path d="M16 21C15 5 45 5 44 21Z" fill="${f}" stroke="${dk}" stroke-width="1"/><rect x="14" y="17.5" width="32" height="7" rx="3.5" fill="url(#wh)" stroke="#8a97b0" stroke-width=".9"/><circle cx="30" cy="5.8" r="4.8" fill="url(#wh)" stroke="#8a97b0" stroke-width=".9"/><ellipse cx="22" cy="11" rx="4.5" ry="2.2" transform="rotate(-30 22 11)" fill="url(#hl)"/>`,
+4:`<path d="M16.5 22L17.5 3 31 14z" fill="${f}" stroke="${dk}" stroke-width="1" stroke-linejoin="round"/><path d="M43.5 22L42.5 3 29 14z" fill="${f}" stroke="${dk}" stroke-width="1" stroke-linejoin="round"/><path d="M20 17L20.4 8.5 26 13.5z" fill="#ffb3c1"/><path d="M40 17L39.6 8.5 34 13.5z" fill="#ffb3c1"/><path d="M15.5 23C15 10 45 10 44.5 23Z" fill="${f}" stroke="${dk}" stroke-width="1"/><ellipse cx="23" cy="15.5" rx="4.5" ry="2" transform="rotate(-20 23 15.5)" fill="url(#hl)"/>`,
+5:`<path d="M30 17V7" stroke="${dk}" stroke-width="2.4" stroke-linecap="round"/><circle cx="30" cy="5.2" r="4" fill="${f}" stroke="${dk}" stroke-width="1"/><circle cx="28.6" cy="3.9" r="1.2" fill="#fff" opacity=".85"/><path d="M15.5 23C14 8 46 8 44.5 23Z" fill="${f}" stroke="${dk}" stroke-width="1"/><rect x="15.5" y="18.5" width="29" height="5" rx="2.5" fill="${shade(c,-.18)}" stroke="${dk}" stroke-width=".8"/><ellipse cx="23" cy="13" rx="4.5" ry="2.2" transform="rotate(-25 23 13)" fill="url(#hl)"/>`}[k]||'';
+ return`<svg class="chr c3" viewBox="0 0 60 84"><ellipse cx="30" cy="79" rx="23" ry="5" fill="url(#sh)"/><ellipse cx="30" cy="73.5" rx="20" ry="6.5" fill="#0b0e16"/><ellipse cx="30" cy="71.6" rx="20" ry="6.5" fill="url(#bs)"/><ellipse cx="30" cy="70.6" rx="16" ry="4.6" fill="none" stroke="#fff" stroke-opacity=".18"/><path d="M12.5 70C12.5 54 21 45 30 43C39 45 47.5 54 47.5 70C42 74 18 74 12.5 70Z" fill="${f}" stroke="${dk}" stroke-width="1"/><ellipse cx="22.5" cy="57" rx="4" ry="10" transform="rotate(-14 22.5 57)" fill="url(#hl)" opacity=".7"/><ellipse cx="30" cy="44" rx="11" ry="3.6" fill="${shade(c,-.3)}"/><ellipse cx="30" cy="44.4" rx="9.6" ry="3" fill="#000" opacity=".18"/><circle cx="30" cy="30" r="14.5" fill="url(#sk)" stroke="#a8693a" stroke-width=".9"/><circle cx="22" cy="35.5" r="3.2" fill="#ff8a8a" opacity=".38"/><circle cx="38" cy="35.5" r="3.2" fill="#ff8a8a" opacity=".38"/><ellipse cx="24.6" cy="31" rx="2.2" ry="2.9" fill="#1a2233"/><ellipse cx="35.4" cy="31" rx="2.2" ry="2.9" fill="#1a2233"/><circle cx="25.3" cy="29.8" r=".9" fill="#fff"/><circle cx="36.1" cy="29.8" r=".9" fill="#fff"/><path d="M25.5 37q4.5 4 9 0" stroke="#1a2233" stroke-width="1.5" fill="none" stroke-linecap="round"/><ellipse cx="23.5" cy="23.5" rx="5" ry="2.8" transform="rotate(-30 23.5 23.5)" fill="url(#hl)" opacity=".55"/>${H}</svg>`}
+function char(k){return ui.t3&&k>=0?char3(k):char2(k)}
+function dieInner(n){const P={0:[],1:[[50,50]],2:[[25,25],[75,75]],3:[[25,25],[50,50],[75,75]],4:[[25,25],[75,25],[25,75],[75,75]],5:[[25,25],[75,25],[50,50],[25,75],[75,75]],6:[[25,22],[75,22],[25,50],[75,50],[25,78],[75,78]]};return P[n||5].map(([x,y])=>`<i style="left:${x-10}%;top:${y-10}%"></i>`).join('')}
+function dieF(n){return`<div class="die${n?'':' ghost'}">${dieInner(n)}</div>`}
+const dl=document.createElement('div');dl.id='dl';document.body.appendChild(dl);
+function throwDice(v){dl.innerHTML='';const W=innerWidth,H=innerHeight,sz=Math.round(Math.min(70,Math.max(36,Math.min(W,H)*.14)));
+ v.forEach((val,j)=>{const el=document.createElement('div');el.className='dT';el.style.cssText=`width:${sz}px;height:${sz}px;margin:${-sz/2}px 0 0 ${-sz/2}px`;el.innerHTML=dieInner(1+Math.random()*6|0);dl.appendChild(el);
+  const sg=j?-1:1,sx=j?W+sz:-sz,sy=H*(.15+Math.random()*.7),ex=W*(.22+Math.random()*.56),ey=H*(.2+Math.random()*.55),mx=(sx+ex)/2,my=Math.min(sy,ey)-H*.28,r0=Math.random()*360,rt=r0+sg*(600+Math.random()*420);
+  const T=(x,y,r,s)=>`translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;
+  el.animate([{transform:T(sx,sy,r0,1.15)},{transform:T(mx,my,(r0+rt)/2,1.35),offset:.42},{transform:T(ex,ey,rt,1),offset:.68},{transform:T(ex+sg*sz*.35,ey-sz*.3,rt+sg*14,1.08),offset:.8},{transform:T(ex+sg*sz*.5,ey,rt+sg*24,1)}],{duration:1300,easing:'cubic-bezier(.3,.6,.4,1)',fill:'forwards'});
+  const iv=setInterval(()=>{el.innerHTML=dieInner(1+Math.random()*6|0)},85);setTimeout(()=>{clearInterval(iv);el.innerHTML=dieInner(val)},1050);
+  setTimeout(()=>{el.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'})},3200)});
+ setTimeout(()=>{dl.innerHTML=''},3800);ui.roll=true;clearTimeout(throwDice.t);throwDice.t=setTimeout(()=>{ui.roll=false;render()},1450)}
+
 function gameH(){const s=room.state,cp=s.players[s.turn],mine=s.turn===me;
- const center=`<div class="center"><div class="tt">بنك الحظ</div><div class="dice ${ui.roll?'roll':''}">${dieF(s.dice[0])}${dieF(s.dice[1])}</div>
+ const center=`<div class="center"><div class="tt">بنك الحظ</div><div class="dice ${ui.roll?'hid':''}">${dieF(s.dice[0])}${dieF(s.dice[1])}</div>
  ${s.card?`<div class="cardb ${s.card.kind}"><b>${s.card.kind==='chance'?'فرصة':'صندوق الحظ'}</b>${s.card.x}</div>`:''}
  <div class="evt">${s.log.slice(-2).join('<br>')}</div>${s.settings.maxRounds?`<div class="evt" style="min-height:0">الجولة ${s.round} من ${s.settings.maxRounds}</div>`:''}</div>`;
  const board=SQ.map((_,i)=>sqH(i,s)).join('');
@@ -130,8 +165,8 @@ function gameH(){const s=room.state,cp=s.players[s.turn],mine=s.turn===me;
   const m=room.members[k];const idle=m&&m.idle>40&&k!==me&&!p.out;
   return`<div class="prow ${k===s.turn?'turn':''} ${p.out?'out':''} ${k===me?'me':''}">${char(k)}<div class="n">${esc(p.name)}${p.jail?' (سجن)':''}${idle?' (غايب)':''}</div><div class="mini">${mini}</div><div class="m">${fmt(p.cash)}</div></div>`}).join('');
  return`<div class="screen on" id="s-game"><div class="bgpat"></div><div class="boardwrap"><div class="board">${board}${center}</div></div>
- <div class="side"><div class="plist">${plist}</div>${actH(s,cp,mine)}<div class="logb">${s.log.slice(-4).map(l=>`<div>${l}</div>`).join('')}</div>
- <div class="row" style="display:flex;gap:6px"><button class="btn alt sm" style="flex:1" data-do="props">عقاراتي</button><button class="btn alt sm" style="flex:1" data-do="trade">تبادل${s.trade&&s.trade.to===me?' •':''}</button><button class="btn alt sm" style="flex:1" data-do="menu">القائمة</button></div></div>
+ <div class="side"><div class="plist">${plist}</div>${actH(s,cp,mine)}<div class="logb">${s.log.slice(-8).map(l=>`<div>${l}</div>`).join('')}</div>
+ <div class="row" style="display:flex;gap:6px"><button class="btn alt sm" style="flex:1" data-do="props">عقاراتي</button><button class="btn alt sm" style="flex:1" data-do="trade">تبادل${s.trade&&s.trade.to===me?' •':''}</button><button class="btn alt sm" style="flex:1" data-do="menu">القائمة</button><button class="btn alt sm" style="flex:1" data-do="fs">شاشة كاملة</button></div></div>
  ${modalH(s)}</div>`}
 function actH(s,cp,mine){const P=s.players[me];if(!P||P.out)return`<div class="act"><div class="msg">${P?'انت خرجت من اللعبة، تقدر تتفرج':'متفرج'}</div></div>`;
  if(s.phase==='over')return`<div class="act"><div class="msg">اللعبة خلصت</div></div>`;
@@ -209,6 +244,7 @@ function doIt(d){
  case 'copy':{const u=location.origin+location.pathname+'?room='+room.code;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('اتنسخ الرابط')).catch(()=>prompt('انسخ الرابط',u));return}
  case 'rules':ui.modal={t:'rules'};if(ui.screen==='home'){alert('ارمي النرد، اشتري المدن، خد إيجار، ابني بيوت وفنادق، وأفلس الباقي!');return}return render();
  case 'close':ui.modal=null;ui.compose=null;return render();
+ case 'fs':{const el=document.documentElement;try{(el.requestFullscreen?el.requestFullscreen():Promise.reject()).then(()=>{try{screen.orientation.lock('landscape')}catch(e){}}).catch(()=>toast('المتصفح مش بيدعم ملء الشاشة'))}catch(e){}return}
  case 'props':case 'trade':case 'menu':case 'bk':ui.modal={t:d};return render();
  case 'closeroom':return closeRoom();
  case 'resign':if(confirm('تنسحب من اللعبة؟')){ui.modal=null;submit({t:'resign'})}return}
@@ -245,14 +281,16 @@ function orient(){const p=window.innerHeight>window.innerWidth;document.body.cla
 window.addEventListener('resize',orient);orient();$('#rotx').onclick=()=>{document.body.classList.add('skiprot')};
 // ---------- boot
 async function boot(){
+ ui.t3=qs.get('t3')==='1'||localStorage.getItem('bh_t3')==='1';
+ if(qs.get('tokens')){ui.t3=true;$('#app').innerHTML='<div class="show3">'+[0,1,2,3,4,5].map(k=>`<div>${char(k)}<b>${PN[k]}</b></div>`).join('')+'</div>';return}
  if(DEMO){uid='me';const names=['أحمد','سارة','يوسف','ندى'];const g=E.newGame(names.map((n,i)=>({id:'u'+i,name:n})),{});
   const set=(i,o,h)=>g.own[i]={o,h:h||0,m:false};set(1,0);set(3,0);set(6,1,2);set(8,1,2);set(9,1,2);set(21,3,1);set(23,3);set(5,2);set(11,2,3);set(37,0);set(39,0,5);set(26,1);
-  g.players[0].pos=7;g.players[1].pos=21;g.players[2].pos=13;g.players[3].pos=34;g.players[0].cash=14480;g.dice=[4,3];g.phase=qs.get('phase')||'act';
+  g.players[0].pos=7;g.players[1].pos=21;g.players[2].pos=13;g.players[3].pos=34;g.players[0].cash=14480;g.dice=[4,3];g.phase=qs.get('phase')||'act';if(qs.get('start')){g.players.forEach(p=>{p.pos=0;p.cash=15000});g.dice=[0,0];g.phase='roll';g.turn=0}
   if(qs.get('phase')==='buy'){g.players[0].pos=16;g.buy={i:16}}
   g.log=['سارة رمى 6 ووقف على الأقصر','أحمد رمى 7 ووصل فرصة'];if(qs.has('card'))g.card={kind:'chance',x:'اذهب إلى القاهرة',pi:0};
   room={code:'4K7Q9M',host:'me',status:'playing',settings:g.settings,v:3,state:g,members:names.map((n,i)=>({uid:i?'u'+i:'me',name:n,seat:i,idle:0}))};me=0;
   ui.screen=qs.get('screen')||'game';ui.modal=qs.get('modal')==='sq'?{t:'sq',i:16}:qs.get('modal')==='props'?{t:'props'}:null;
-  if(ui.screen==='lobby'){room.status='lobby'}document.body.classList.add('inroom');return render()}
+  if(ui.screen==='lobby'){room.status='lobby'}document.body.classList.add('inroom');onNew(room);render();if(qs.get('clickroll'))setTimeout(()=>{const b=document.querySelector('[data-a=roll]');if(b)b.click()},100);if(qs.get('throw'))setTimeout(()=>throwDice([4,3]),50);return}
  render();
  const saved=localStorage.getItem('bh_room');
  try{await ensureSession();
