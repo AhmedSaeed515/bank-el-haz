@@ -1,20 +1,21 @@
 // Bank El Haz game engine. Pure state machine: apply(state, action, rng) mutates and returns {ok,err}
 (function(root){
 const D=(typeof require!=='undefined'&&typeof module!=='undefined')?require('./data.js'):root;
-const {SQ,GROUPS,CHANCE,CHEST}=D;
-const GO_SALARY=2000,JAIL_FINE=500,JAIL_POS=10,MAX_HOUSES=32,MAX_HOTELS=12;
+const {SQ,GROUPS,CHANCE,CHEST}=D;const BLDN=['جراج','استراحة','سوق'];
+const N=SQ.length,GO_SALARY=250,JAIL_FINE=50,JAIL_POS=SQ.findIndex(q=>q.t==='jail');
+const bc=(i,h)=>h<1?0:SQ[i].bp[h-1],stepCost=(i,h)=>bc(i,h+1)-bc(i,h);
 const groupOf=g=>SQ.map((s,i)=>s.g===g?i:-1).filter(i=>i>=0);
 const SETS={};Object.keys(GROUPS).forEach(g=>SETS[g]=groupOf(g));
 const RAILS=SQ.map((s,i)=>s.t==='rail'?i:-1).filter(i=>i>=0);
 const UTILS=SQ.map((s,i)=>s.t==='util'?i:-1).filter(i=>i>=0);
 
 function newGame(players,settings){
- settings=Object.assign({cash:15000,maxRounds:0,auction:true,freeParkingPot:false},settings||{});
+ settings=Object.assign({cash:2000,maxRounds:0,auction:true,freeParkingPot:false},settings||{});
  const rn=()=>Math.random();
  const sh=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(rn()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const startedAt=Date.now();
  return {v:0,startedAt,endsAt:settings.minutes?startedAt+settings.minutes*60000:null,settings,players:players.map((p,i)=>({id:p.id,name:p.name,color:i,cash:settings.cash,pos:0,jail:false,jt:0,jc:0,out:false})),
-  own:{},turn:0,phase:'roll',dice:[0,0],again:false,dbl:0,round:1,log:[],winner:null,
+  own:{},club:[],turn:0,phase:'roll',dice:[0,0],again:false,dbl:0,round:1,log:[],winner:null,
   deck:{chance:sh(CHANCE.length),chest:sh(CHEST.length),ci:0,hi:0},auction:null,trade:null,debt:null,buy:null,card:null,pot:0,lastEvt:null};
 }
 const cur=s=>s.players[s.turn];
@@ -24,12 +25,12 @@ function ownedBy(s,pi){return Object.keys(s.own).map(Number).filter(i=>s.own[i].
 function hasSet(s,pi,g){return SETS[g].every(i=>s.own[i]&&s.own[i].o===pi)}
 function countRails(s,pi){return RAILS.filter(i=>s.own[i]&&s.own[i].o===pi).length}
 function countUtils(s,pi){return UTILS.filter(i=>s.own[i]&&s.own[i].o===pi).length}
-function housesUsed(s){let h=0,H=0;for(const k in s.own){const x=s.own[k].h;if(x===5)H++;else h+=x}return{h,H}}
-function netWorth(s,pi){const p=s.players[pi];let w=p.cash;for(const i of ownedBy(s,pi)){const o=s.own[i],q=SQ[i];w+=o.m?q.p/2:q.p;if(q.h)w+=o.h*q.h}return w}
-function rentOf(s,i,dice){const o=s.own[i],q=SQ[i];if(!o||o.m)return 0;
- if(q.t==='prop'){if(o.h===0&&hasSet(s,o.o,q.g))return q.r[0]*2;return q.r[o.h]}
- if(q.t==='rail'){return 250*Math.pow(2,countRails(s,o.o)-1)}
- if(q.t==='util'){return (countUtils(s,o.o)===2?100:40)*(dice[0]+dice[1])}return 0}
+function housesUsed(s){let h=0;for(const k in s.own)h+=s.own[k].h||0;return{h,H:0}}
+function netWorth(s,pi){const p=s.players[pi];let w=p.cash+((s.club||[]).includes(pi)?150:0);for(const i of ownedBy(s,pi)){const o=s.own[i],q=SQ[i];w+=o.m?Math.floor(q.p/2):q.p;if(q.bp)w+=Math.floor(bc(i,o.h||0)/2)}return w}
+function rentOf(s,i,dice){const o=s.own[i],q=SQ[i];if(!o)return 0;let r=0;
+ if(q.t==='prop'){r=(o.h===0&&hasSet(s,o.o,q.g))?q.r[0]*2:q.r[o.h]}
+ else if(q.t==='util'){r=q.r}
+ return o.m?Math.floor(r/4):r}
 function pay(s,pi,amt,to,reason){// to: player index or null(bank)
  const p=s.players[pi];
  if(p.cash>=amt){p.cash-=amt;if(to!=null)s.players[to].cash+=amt;else if(s.settings.freeParkingPot)s.pot+=amt;return true}
@@ -43,13 +44,13 @@ function land(s,pi,mult,rng){// resolve landing square; sets phase
   const o=s.own[i];
   if(!o){s.phase='buy';s.buy={i};log(s,`${p.name} وقف على ${q.n} (${q.p})`);return}
   if(o.o===pi){log(s,`${p.name} وقف على ملكه ${q.n}`);return}
-  if(o.m){log(s,`${q.n} مرهون، مفيش إيجار`);return}
   let r=rentOf(s,i,s.dice);if(mult)r*=mult;
-  if(q.t==='util'&&mult){r=((s.utilityDice||s.dice)[0]+(s.utilityDice||s.dice)[1])*100}
   log(s,`${p.name} يدفع إيجار ${r} لـ ${s.players[o.o].name} في ${q.n}`);pay(s,pi,r,o.o,'إيجار');return}
  case 'tax':log(s,`${p.name} يدفع ${q.n} ${q.a}`);pay(s,pi,q.a,null,'ضريبة');return;
  case 'gojail':sendJail(s,pi);return;
  case 'chance':case 'chest':drawCard(s,pi,q.t,rng);return;
+ case 'luck':s.phase='buy';s.buy={i,luck:true};log(s,`${p.name} وقف على ${q.n}: اسحب كارتين بـ ${q.p}`);return;
+ case 'club':{const c=s.club||(s.club=[]);if(c.includes(pi)){log(s,`${p.name} وقف في ناديه ${q.n}`);return}if(c.length<2){s.phase='buy';s.buy={i,club:true};log(s,`${p.name} وقف على ${q.n}: اشتراك ${q.p}`);return}log(s,`${p.name} غير مشترك في ${q.n}: يدفع ${q.fee}`);pay(s,pi,q.fee,null,'النادي');return}
  case 'park':if(s.settings.freeParkingPot&&s.pot>0){p.cash+=s.pot;log(s,`${p.name} أخد جوايز الاستراحة ${s.pot}`);s.pot=0}return;
  default:return}}
 function sendJail(s,pi){const p=s.players[pi];p.pos=JAIL_POS;p.jail=true;p.jt=0;s.again=false;s.dbl=0;log(s,`${p.name} راح السجن`);s.phase='act'}
@@ -62,7 +63,7 @@ function drawCard(s,pi,kind,rng){
  case 'gain':p.cash+=c.v;break;
  case 'pay':pay(s,pi,c.v,null,'كارت');break;
  case 'goto':moveTo(s,pi,c.v,true);land(s,pi,null,rng);break;
- case 'move':p.pos=(p.pos+c.v+40)%40;land(s,pi,null,rng);break;
+ case 'move':p.pos=(p.pos+c.v+N)%N;land(s,pi,null,rng);break;
  case 'nearRail':{let t=RAILS.find(i=>i>p.pos);if(t==null){t=RAILS[0];passGo(s,pi)}p.pos=t;land(s,pi,2);break}
  case 'nearUtil':{let t=UTILS.find(i=>i>p.pos);if(t==null){t=UTILS[0];passGo(s,pi)}p.pos=t;if(s.own[t]&&s.own[t].o!==pi&&!s.own[t].m){s.utilityDice=[1+Math.floor(rng()*6),1+Math.floor(rng()*6)];log(s,`رمية الخدمات: ${s.utilityDice.join('+')}`)}else s.utilityDice=null;land(s,pi,2);delete s.utilityDice;break}
  case 'jailcard':p.jc++;p.jcards=p.jcards||[];p.jcards.push(cardId);d.held.push(cardId);break;
@@ -86,7 +87,7 @@ function releaseCard(s,p){const id=(p.jcards||[]).shift();if(id&&s.deck.held)s.d
 function advanceDebts(s){while(s.pendingDebts&&s.pendingDebts.length){const d=s.pendingDebts.shift();if(s.players[d.pi].out||d.to!=null&&s.players[d.to].out)continue;if(!pay(s,d.pi,d.amt,d.to,d.reason))return}delete s.pendingDebts;s.phase='act'}
 function bankrupt(s,pi,to){
  const p=s.players[pi],oldDebt=s.debt;log(s,`${p.name} أفلس!`);const repos=[];let interest=0;
- for(const i of ownedBy(s,pi)){const o=s.own[i];p.cash+=(o.h||0)*(SQ[i].h||0)/2;o.h=0;if(to!=null){o.o=to;if(o.m)interest+=SQ[i].p/20}else{repos.push(i);delete s.own[i]}}
+ for(const i of ownedBy(s,pi)){const o=s.own[i];p.cash+=Math.floor(bc(i,o.h||0)/2);o.h=0;if(to!=null){o.o=to;if(o.m)interest+=Math.ceil(SQ[i].p/20)}else{repos.push(i);delete s.own[i]}}
  if(to!=null){s.players[to].cash+=Math.max(0,p.cash);s.players[to].jc+=p.jc;s.players[to].jcards=(s.players[to].jcards||[]).concat(p.jcards||[])}else{while(p.jc>0)releaseCard(s,p)}
  p.cash=0;p.jc=0;p.jcards=[];p.out=true;s.debt=null;if(s.jailMove&&s.jailMove.pi===pi)delete s.jailMove;
  if(s.trade&&(s.trade.from===pi||s.trade.to===pi))s.trade=null;
@@ -97,19 +98,15 @@ function bankrupt(s,pi,to){
 }
 function beginBankAuctions(s){if(!s.bankAuctions||!s.bankAuctions.length)return;s.auctionResume=s.auctionResume||{phase:s.phase};auctionStart(s,s.bankAuctions.shift());auctionNext(s);if(s.auction.turn===-1)auctionCheck(s)}
 function auctionDone(s){s.auction=null;if(s.bankAuctions&&s.bankAuctions.length){s.phase='act';beginBankAuctions(s)}else{s.phase=s.auctionResume?s.auctionResume.phase:'act';delete s.auctionResume;delete s.bankAuctions}}
-function afterDebt(s){s.debt=null;if(s.jailMove){const m=s.jailMove;delete s.jailMove;const p=s.players[m.pi],np=p.pos+m.steps;if(np>=40)passGo(s,m.pi);p.pos=np%40;land(s,m.pi)}else{advanceDebts(s);if(s.phase!=='debt'&&s.debtResume){s.phase=s.debtResume;delete s.debtResume}}if(s.phase!=='debt'&&s.bankAuctions&&s.bankAuctions.length)beginBankAuctions(s)}
+function afterDebt(s){s.debt=null;if(s.jailMove){const m=s.jailMove;delete s.jailMove;const p=s.players[m.pi],np=p.pos+m.steps;if(np>=N)passGo(s,m.pi);p.pos=np%N;land(s,m.pi)}else{advanceDebts(s);if(s.phase!=='debt'&&s.debtResume){s.phase=s.debtResume;delete s.debtResume}}if(s.phase!=='debt'&&s.bankAuctions&&s.bankAuctions.length)beginBankAuctions(s)}
 function canBuild(s,pi,i){const q=SQ[i],o=s.own[i];if(!o||o.o!==pi||q.t!=='prop'||o.m)return'مش ممكن';
  if(!hasSet(s,pi,q.g))return'لازم تملك المجموعة كلها';
  if(SETS[q.g].some(k=>s.own[k].m))return'في عقار مرهون في المجموعة';
- if(o.h>=5)return'فيه فندق بالفعل';
- if(SETS[q.g].some(k=>s.own[k].h<o.h))return'ابني بالتساوي في المجموعة';
- const u=housesUsed(s);if(o.h===4&&u.H>=MAX_HOTELS)return'مفيش فنادق في البنك';if(o.h<4&&u.h>=MAX_HOUSES)return'مفيش بيوت في البنك';
- if(s.players[pi].cash<q.h)return'فلوسك مش كفاية';return null}
-function canSell(s,pi,i){const q=SQ[i],o=s.own[i];if(!o||o.o!==pi||q.t!=='prop'||o.h<1)return'مفيش مباني';
- if(SETS[q.g].some(k=>s.own[k].h>o.h))return'بيع بالتساوي في المجموعة';
- if(o.h===5&&housesUsed(s).h>MAX_HOUSES-4)return'مفيش بيوت كفاية في البنك';return null}
+ if(o.h>=3)return'ده أعلى مبنى (سوق)';
+ if(s.players[pi].cash<stepCost(i,o.h))return'فلوسك مش كفاية';return null}
+function canSell(s,pi,i){const q=SQ[i],o=s.own[i];if(!o||o.o!==pi||q.t!=='prop'||o.h<1)return'مفيش مباني';return null}
 function groupHasHouses(s,i){const q=SQ[i];return q.t==='prop'&&SETS[q.g].some(k=>s.own[k]&&s.own[k].h>0)}
-function unmortCost(i){return Math.ceil(SQ[i].p/2*1.1/10)*10}
+function unmortCost(i){const p=SQ[i].p;return Math.floor(p/2)+(p<=250?10:50)}
 // ---- auction
 function auctionStart(s,i){s.auction={i,bid:0,hi:null,passed:[],turn:s.turn};s.phase='auction';s.buy=null;
  const a=s.auction;a.turn=s.turn;log(s,`مزاد على ${SQ[i].n}`)}
@@ -128,7 +125,7 @@ function validTrade(s,t){const A=s.players[t.from],B=s.players[t.to];if(!A||!B||
  for(const i of t.gp)if(!s.own[i]||s.own[i].o!==t.from||groupHasHouses(s,i))return'عقار مش متاح (فيه مباني؟)';
  for(const i of t.rp)if(!s.own[i]||s.own[i].o!==t.to||groupHasHouses(s,i))return'عقار مش متاح (فيه مباني؟)';
  if(new Set(t.gp).size!==t.gp.length||new Set(t.rp).size!==t.rp.length)return'عقار مكرر';
- const fee=ids=>ids.reduce((v,i)=>v+(s.own[i]&&s.own[i].m?SQ[i].p/20:0),0);if(A.cash+t.rc-t.gc<fee(t.rp)||B.cash+t.gc-t.rc<fee(t.gp))return'فلوس فائدة الرهن مش كفاية';
+ const fee=ids=>ids.reduce((v,i)=>v+(s.own[i]&&s.own[i].m?Math.ceil(SQ[i].p/20):0),0);if(A.cash+t.rc-t.gc<fee(t.rp)||B.cash+t.gc-t.rc<fee(t.gp))return'فلوس فائدة الرهن مش كفاية';
  if(t.gj>A.jc||t.rj>B.jc)return'كارت السجن مش متاح';
  if(!t.gc&&!t.rc&&!t.gp.length&&!t.rp.length&&!t.gj&&!t.rj)return'العرض فاضي';return null}
 function cleanInt(x,max){x=Math.floor(Number(x)||0);return Math.max(0,Math.min(x,max))}
@@ -144,22 +141,24 @@ function apply(s,a,rng){
  case 'roll':{if(!mine||s.phase!=='roll')return fail('مش دورك');
   const d1=1+Math.floor(rng()*6),d2=1+Math.floor(rng()*6);s.dice=[d1,d2];s.card=null;const dbl=d1===d2;
   if(P.jail){
-   if(dbl){P.jail=false;P.jt=0;s.again=false;log(s,`${P.name} رمى ${d1}+${d2} (متشابه) وخرج من السجن`);moveTo(s,me,(P.pos+d1+d2)%40,true);land(s,me,null,rng);return done()}
+   if(dbl){P.jail=false;P.jt=0;s.again=false;log(s,`${P.name} رمى ${d1}+${d2} (متشابه) وخرج من السجن`);moveTo(s,me,(P.pos+d1+d2)%N,true);land(s,me,null,rng);return done()}
    P.jt++;if(P.jt>=3){log(s,`${P.name} رمى ${d1}+${d2}، ثالث محاولة: غرامة ${JAIL_FINE}`);P.jail=false;P.jt=0;s.again=false;
-     if(!pay(s,me,JAIL_FINE,null,'غرامة السجن')){s.jailMove={pi:me,steps:d1+d2};return done();}moveTo(s,me,(P.pos+d1+d2)%40,true);land(s,me,null,rng);return done()}
+     if(!pay(s,me,JAIL_FINE,null,'غرامة السجن')){s.jailMove={pi:me,steps:d1+d2};return done();}moveTo(s,me,(P.pos+d1+d2)%N,true);land(s,me,null,rng);return done()}
    log(s,`${P.name} رمى ${d1}+${d2} وفضل في السجن`);s.phase='act';s.again=false;return done()}
   if(dbl){s.dbl++;if(s.dbl>=3){log(s,`${P.name} رمى 3 نردات متشابهة`);sendJail(s,me);return done()}s.again=true}else{s.again=false}
   log(s,`${P.name} رمى ${d1}+${d2}`);
-  const np=P.pos+d1+d2;if(np>=40)passGo(s,me);P.pos=np%40;land(s,me,null,rng);return done()}
+  const np=P.pos+d1+d2;if(np>=N)passGo(s,me);P.pos=np%N;land(s,me,null,rng);return done()}
  case 'payJail':{if(!mine||s.phase!=='roll'||!P.jail)return fail('مش ممكن');if(P.cash<JAIL_FINE)return fail('فلوسك مش كفاية');
   P.cash-=JAIL_FINE;P.jail=false;P.jt=0;log(s,`${P.name} دفع غرامة السجن`);return done()}
  case 'jailCard':{if(!mine||s.phase!=='roll'||!P.jail||P.jc<1)return fail('مش ممكن');releaseCard(s,P);P.jail=false;P.jt=0;log(s,`${P.name} استخدم كارت الخروج`);return done()}
  case 'buy':{if(!mine||s.phase!=='buy')return fail('مش ممكن');const i=s.buy.i,q=SQ[i];if(P.cash<q.p)return fail('فلوسك مش كفاية');
+  if(q.t==='club'){P.cash-=q.p;(s.club=s.club||[]).push(me);s.buy=null;s.phase='act';log(s,`${P.name} اشترك في ${q.n} بـ ${q.p}`);return done()}
+  if(q.t==='luck'){P.cash-=q.p;s.buy=null;s.phase='act';log(s,`${P.name} دفع ${q.p} وسحب كارتين`);drawCard(s,me,'chance',rng);if(s.phase==='act'&&!P.jail&&!s.pendingDebts&&!s.debt){const at=P.pos;drawCard(s,me,'chance',rng)}return done()}
   P.cash-=q.p;s.own[i]={o:me,h:0,m:false};s.buy=null;s.phase='act';log(s,`${P.name} اشترى ${q.n} بـ ${q.p}`);return done()}
  case 'decline':{if(!mine||s.phase!=='buy')return fail('مش ممكن');const i=s.buy.i;
-  if(s.settings.auction){auctionStart(s,i);auctionNext(s);if(s.auction.turn===-1)auctionCheck(s)}else{s.buy=null;s.phase='act'}return done()}
+  if(SQ[i].t==='club'){s.buy=null;s.phase='act';log(s,`${P.name} رفض الاشتراك: يدفع ${SQ[i].fee}`);pay(s,me,SQ[i].fee,null,'النادي')}else if(SQ[i].t==='luck'){s.buy=null;s.phase='act'}else if(s.settings.auction){auctionStart(s,i);auctionNext(s);if(s.auction.turn===-1)auctionCheck(s)}else{s.buy=null;s.phase='act'}return done()}
  case 'bid':{if(s.phase!=='auction')return fail('مفيش مزاد');const A=s.auction;if(A.turn!==me)return fail('مش دورك في المزاد');
-  const amt=Math.floor(a.amt);if(!(amt>=A.bid+10&&amt>=10))return fail('المزايدة لازم تزيد 10 على الأقل');if(amt>P.cash)return fail('فلوسك مش كفاية');
+  const amt=Math.floor(a.amt);if(!(amt>=A.bid+5&&amt>=5))return fail('المزايدة لازم تزيد 5 على الأقل');if(amt>P.cash)return fail('فلوسك مش كفاية');
   A.bid=amt;A.hi=me;log(s,`${P.name} زايد بـ ${amt}`);auctionNext(s);auctionCheck(s);return done()}
  case 'passBid':{if(s.phase!=='auction')return fail('مفيش مزاد');const A=s.auction;if(A.turn!==me)return fail('مش دورك في المزاد');
   A.passed.push(me);log(s,`${P.name} انسحب من المزاد`);auctionNext(s);auctionCheck(s);return done()}
@@ -167,35 +166,35 @@ function apply(s,a,rng){
   if(s.again&&!P.jail){s.phase='roll';s.again=false;s.card=null;log(s,`${P.name} يرمي تاني`);return done()}
   nextTurn(s);if(s.phase==='roll')log(s,`دور ${cur(s).name}`);return done()}
  case 'build':{if(s.phase==='debt'||s.phase==='auction')return fail('استنى تسوية الدين أو المزاد');const e=canBuild(s,me,a.i);if(e)return fail(e);
-  P.cash-=SQ[a.i].h;s.own[a.i].h++;log(s,`${P.name} بنى في ${SQ[a.i].n}`);return done()}
+  P.cash-=stepCost(a.i,s.own[a.i].h);s.own[a.i].h++;log(s,`${P.name} بنى ${BLDN[s.own[a.i].h-1]} في ${SQ[a.i].n}`);return done()}
  case 'sell':{if(s.phase==='auction'||s.phase==='debt'&&s.debt.pi!==me)return fail('استنى تسوية الدين أو المزاد');const e=canSell(s,me,a.i);if(e)return fail(e);
-  P.cash+=SQ[a.i].h/2;s.own[a.i].h--;log(s,`${P.name} باع مبنى في ${SQ[a.i].n}`);return done()}
+  s.own[a.i].h--;P.cash+=Math.floor(stepCost(a.i,s.own[a.i].h)/2);log(s,`${P.name} باع مبنى في ${SQ[a.i].n}`);return done()}
  case 'mortgage':{if(s.phase==='auction'||s.phase==='debt'&&s.debt.pi!==me)return fail('استنى تسوية الدين أو المزاد');const o=s.own[a.i];if(!o||o.o!==me||o.m)return fail('مش ممكن');
-  if(groupHasHouses(s,a.i))return fail('بيع المباني الأول');o.m=true;P.cash+=SQ[a.i].p/2;log(s,`${P.name} رهن ${SQ[a.i].n}`);return done()}
+  if(groupHasHouses(s,a.i))return fail('بيع المباني الأول');o.m=true;P.cash+=Math.floor(SQ[a.i].p/2);log(s,`${P.name} رهن ${SQ[a.i].n}`);return done()}
  case 'unmortgage':{if(s.phase==='debt'||s.phase==='auction')return fail('استنى تسوية الدين أو المزاد');const o=s.own[a.i];if(!o||o.o!==me||!o.m)return fail('مش ممكن');const c=unmortCost(a.i);if(P.cash<c)return fail('فلوسك مش كفاية');
   P.cash-=c;o.m=false;log(s,`${P.name} فك رهن ${SQ[a.i].n}`);return done()}
  case 'payDebt':{if(!s.debt||s.debt.pi!==me)return fail('مفيش دين');const d=s.debt;if(P.cash<d.amt)return fail('لسه فلوسك مش كفاية');
   P.cash-=d.amt;if(d.each){d.each.ids.forEach(k=>s.players[k].cash+=d.each.v)}else if(d.to!=null)s.players[d.to].cash+=d.amt;else if(s.settings.freeParkingPot)s.pot+=d.amt;
   log(s,`${P.name} سدد الدين`);afterDebt(s);return done()}
- case 'bankrupt':{if(!s.debt||s.debt.pi!==me)return fail('مش مديون');let available=P.cash;for(const i of ownedBy(s,me)){const o=s.own[i];available+=(o.h||0)*(SQ[i].h||0)/2;if(!o.m)available+=SQ[i].p/2}if(available>=s.debt.amt)return fail('تقدر تسدد: بيع المباني وارهن العقارات الأول');bankrupt(s,me,s.debt.each?null:s.debt.to);return done()}
+ case 'bankrupt':{if(!s.debt||s.debt.pi!==me)return fail('مش مديون');let available=P.cash;for(const i of ownedBy(s,me)){const o=s.own[i];available+=Math.floor(bc(i,o.h||0)/2);if(!o.m)available+=Math.floor(SQ[i].p/2)}if(available>=s.debt.amt)return fail('تقدر تسدد: بيع المباني وارهن العقارات الأول');bankrupt(s,me,s.debt.each?null:s.debt.to);return done()}
  case 'resign':{if(s.phase==='debt'&&s.debt.pi===me){bankrupt(s,me,s.debt.to);return done()}
   bankrupt(s,me,null);if(s.phase==='auction'&&s.auction)auctionCheck(s);return done()}
  case 'offer':{if(s.phase==='over'||s.phase==='debt'||s.phase==='auction'||s.trade)return fail('مش ممكن دلوقتي');const to=a.to;if(to===me||!s.players[to])return fail('لاعب غلط');
   const t={from:me,to,gc:cleanInt(a.gc,1e9),rc:cleanInt(a.rc,1e9),gp:(a.gp||[]).map(Number),rp:(a.rp||[]).map(Number),gj:cleanInt(a.gj,9),rj:cleanInt(a.rj,9)};
   const e=validTrade(s,t);if(e)return fail(e);s.trade=t;log(s,`${P.name} عرض تبادل على ${s.players[to].name}`);return done()}
  case 'accept':{if(s.phase==='auction'||s.phase==='debt')return fail('استنى تسوية الدين أو المزاد');const t=s.trade;if(!t||t.to!==me)return fail('مفيش عرض');const e=validTrade(s,t);if(e){s.trade=null;return fail(e)}
-  const A=s.players[t.from],B=P;const fee=ids=>ids.reduce((v,i)=>v+(s.own[i].m?SQ[i].p/20:0),0);A.cash+=t.rc-t.gc-fee(t.rp);B.cash+=t.gc-t.rc-fee(t.gp);t.gp.forEach(i=>s.own[i].o=t.to);t.rp.forEach(i=>s.own[i].o=t.from);
+  const A=s.players[t.from],B=P;const fee=ids=>ids.reduce((v,i)=>v+(s.own[i].m?Math.ceil(SQ[i].p/20):0),0);A.cash+=t.rc-t.gc-fee(t.rp);B.cash+=t.gc-t.rc-fee(t.gp);t.gp.forEach(i=>s.own[i].o=t.to);t.rp.forEach(i=>s.own[i].o=t.from);
   A.jcards=A.jcards||[];B.jcards=B.jcards||[];const ac=A.jcards.splice(0,t.gj),bc=B.jcards.splice(0,t.rj);A.jcards.push(...bc);B.jcards.push(...ac);A.jc+=t.rj-t.gj;B.jc+=t.gj-t.rj;s.trade=null;log(s,`${B.name} وافق على التبادل مع ${A.name}`);return done()}
  case 'reject':{const t=s.trade;if(!t||(t.to!==me&&t.from!==me))return fail('مفيش عرض');s.trade=null;log(s,t.from===me?`${P.name} سحب العرض`:`${P.name} رفض العرض`);return done()}
  case 'afk':{const t=a.target,T=s.players[t];if(!T||T.out||t===me)return fail('مش ممكن');
   if(s.phase==='debt'&&s.debt.pi===t){bankrupt(s,t,s.debt.to);log(s,`${T.name} غايب: أفلس`);return done()}
   if(s.phase==='auction'&&s.auction.turn===t){s.auction.passed.push(t);auctionNext(s);auctionCheck(s);return done()}
   if(s.turn!==t)return fail('مش دوره');
-  if(s.phase==='buy'){if(s.settings.auction){auctionStart(s,s.buy.i);auctionNext(s);if(s.auction.turn===-1)auctionCheck(s)}else{s.buy=null;s.phase='act'}return done()}
+  if(s.phase==='buy'){if(SQ[s.buy.i].t==='club'){const f=SQ[s.buy.i].fee;s.buy=null;s.phase='act';pay(s,t,f,null,'النادي')}else if(SQ[s.buy.i].t==='luck'){s.buy=null;s.phase='act'}else if(s.settings.auction){auctionStart(s,s.buy.i);auctionNext(s);if(s.auction.turn===-1)auctionCheck(s)}else{s.buy=null;s.phase='act'}return done()}
   if(s.phase==='roll'||s.phase==='act'){log(s,`${T.name} غايب: تخطي دوره`);s.again=false;nextTurn(s);return done()}
   return fail('مش ممكن')}
  default:return fail('أمر غير معروف')}
 }
-const api={newGame,apply,rentOf,netWorth,ownedBy,hasSet,canBuild,canSell,unmortCost,SETS,GO_SALARY,JAIL_FINE,housesUsed,cur,groupHasHouses};
+const api={stepCost,bc,newGame,apply,rentOf,netWorth,ownedBy,hasSet,canBuild,canSell,unmortCost,SETS,GO_SALARY,JAIL_FINE,housesUsed,cur,groupHasHouses};
 if(typeof module!=='undefined')module.exports=api;else root.BH=api;
 })(typeof window!=='undefined'?window:globalThis);
