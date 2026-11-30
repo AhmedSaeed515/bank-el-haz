@@ -17,6 +17,16 @@ tax:`<svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#f
 jail:`<svg class="ic" viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="28" rx="3" fill="#ddd" stroke="#1a2233" stroke-width="2.5"/><path d="M14 8v24M20 8v24M26 8v24" stroke="#1a2233" stroke-width="3"/></svg>`,
 park:`<svg class="ic" viewBox="0 0 40 40"><path d="M8 32c0-8 4-12 12-12s12 4 12 12z" fill="#e67e22"/><path d="M20 4c4 5 8 8 0 16-8-8-4-11 0-16z" fill="#2fbf5b"/></svg>`,
 gojail:`<svg class="ic" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#e5484d" stroke="#1a2233" stroke-width="2.5"/><path d="M12 20h16M22 14l6 6-6 6" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>`};
+const SKIN='#ffd9a8',OL='#1a2233';
+function char(k){const c=k<0?'#35507a':PC[k];const H={
+0:`<path d="M7 11.5a8 8 0 0 1 16 0z" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="14" y="10" width="13" height="2.6" rx="1.3" fill="${c}" stroke="${OL}" stroke-width=".8"/>`,
+1:`<path d="M7 13a8 8 0 0 1 16 0" stroke="${c}" stroke-width="2.2" fill="none"/><rect x="4.5" y="11" width="3.5" height="7" rx="1.6" fill="${c}" stroke="${OL}" stroke-width=".8"/><rect x="22" y="11" width="3.5" height="7" rx="1.6" fill="${c}" stroke="${OL}" stroke-width=".8"/>`,
+2:`<rect x="10" y="0.5" width="10" height="8.5" rx="1" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="6.5" y="8" width="17" height="2.6" rx="1.3" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="10" y="6.3" width="10" height="1.8" fill="#fff"/>`,
+3:`<path d="M7 11.5a8 8 0 0 1 16 0z" fill="${c}" stroke="${OL}" stroke-width="1"/><rect x="6.5" y="9.5" width="17" height="3" rx="1.5" fill="#fff" stroke="${OL}" stroke-width=".8"/><circle cx="15" cy="3.2" r="2.4" fill="#fff" stroke="${OL}" stroke-width=".8"/>`,
+4:`<path d="M8 10.5a7 6 0 0 1 14 0z" fill="${c}" stroke="${OL}" stroke-width="1"/>`,
+5:`<circle cx="10.5" cy="5" r="3.6" fill="#fff" stroke="${OL}" stroke-width=".9"/><circle cx="19.5" cy="5" r="3.6" fill="#fff" stroke="${OL}" stroke-width=".9"/><circle cx="15" cy="3" r="3.8" fill="#fff" stroke="${OL}" stroke-width=".9"/><rect x="8" y="7.5" width="14" height="4" rx="1" fill="${c}" stroke="${OL}" stroke-width=".9"/>`}[k<0?9:k]||'';
+ const eyes=k===4?`<rect x="8.5" y="11.2" width="6" height="3.6" rx="1.4" fill="${OL}"/><rect x="15.5" y="11.2" width="6" height="3.6" rx="1.4" fill="${OL}"/><path d="M14.5 12.5h1" stroke="${OL}"/>`:`<circle cx="11.7" cy="13.6" r="1.35" fill="${OL}"/><circle cx="18.3" cy="13.6" r="1.35" fill="${OL}"/>`;
+ return`<svg class="chr" viewBox="0 0 30 36"><ellipse cx="15" cy="34" rx="8" ry="2" fill="#0005"/><rect x="9" y="20.5" width="12" height="11.5" rx="5" fill="${c}" stroke="${OL}" stroke-width="1.2"/><circle cx="7.5" cy="25" r="2.2" fill="${SKIN}" stroke="${OL}" stroke-width=".9"/><circle cx="22.5" cy="25" r="2.2" fill="${SKIN}" stroke="${OL}" stroke-width=".9"/><ellipse cx="12" cy="32.5" rx="3" ry="1.6" fill="${OL}"/><ellipse cx="18" cy="32.5" rx="3" ry="1.6" fill="${OL}"/><circle cx="15" cy="14" r="8" fill="${SKIN}" stroke="${OL}" stroke-width="1.2"/>${eyes}<path d="M12 17.4q3 2.6 6 0" stroke="${OL}" stroke-width="1.1" fill="none" stroke-linecap="round"/>${H}</svg>`}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 // ---------- backend
 async function ensureSession(){
@@ -47,21 +57,23 @@ async function tick(){if(!room||busy||DEMO)return;
   if(r.state==null&&r.v===room.v){room.members=r.members;room.host=r.host;return softRefresh()}
   const old=room;setRoom(r);if(r.status!=='lobby'&&ui.screen==='lobby')ui.screen='game';onNew(old);render()}
  catch(e){if(['not_member','no_room'].includes(e.message)){leaveLocal();toast('الغرفة اتقفلت')}}}
-function softRefresh(){if(ui.screen==='lobby')render()}
+function softRefresh(){if(ui.screen!=='lobby')return;const sig=room.members.map(m=>m.uid+m.name).join()+room.host;if(sig!==ui.sig){ui.sig=sig;render()}}
 function onNew(old){const s=room.state;if(!s)return;
  const d=s.dice.join();if(d!==lastDice&&s.dice[0]){lastDice=d;ui.roll=true;setTimeout(()=>{ui.roll=false;const el=document.querySelector('.dice');if(el)el.classList.remove('roll')},600)}}
 function leaveLocal(){clearInterval(poll);room=null;me=-1;localStorage.removeItem('bh_room');ui.screen='home';ui.modal=null;document.body.classList.remove('inroom');history.replaceState(null,'',location.pathname);render()}
 async function leave(){if(room&&room.status==='lobby'){try{await rpc('bh_leave',{p_code:room.code})}catch(e){}}leaveLocal()}
 async function closeRoom(){if(!confirm('تقفل الغرفة للكل؟'))return;try{await rpc('bh_close',{p_code:room.code})}catch(e){}leaveLocal()}
 async function saveSettings(patch){const s=Object.assign({},room.settings,patch);try{await rpc('bh_settings',{p_code:room.code,p_settings:s});room.settings=s;render()}catch(e){toast(emsg(e))}}
-async function startGame(){const st=Object.assign({cash:15000,maxRounds:0,auction:true},room.settings);
- const g=E.newGame(room.members.map(m=>({id:m.uid,name:m.name})),st);
+async function startGame(){const st=Object.assign({cash:15000,maxRounds:0,auction:true,bots:0},room.settings);const nb=Math.min(2,Number(st.bots)||0);
+ const pls=room.members.map(m=>({id:m.uid,name:m.name}));for(let j=0;j<nb;j++)pls.push({id:'bot'+(j+1),name:'روبوت '+(j+1)});
+ const g=E.newGame(pls,st);
  try{enter(await rpc('bh_start',{p_code:room.code,p_state:g}))}catch(e){toast(emsg(e))}}
-async function submit(action){
- if(DEMO){const r=E.apply(room.state,Object.assign({p:me},action));if(!r.ok)toast(r.err);render();return}
+async function submit(action,as){
+ const who=as==null?me:as;
+ if(DEMO){const r=E.apply(room.state,Object.assign({p:who},action));if(!r.ok)toast(r.err);render();return}
  if(busy)return;busy=true;
- try{const s=JSON.parse(JSON.stringify(room.state));const r=E.apply(s,Object.assign({p:me},action));
-  if(!r.ok){toast(r.err);busy=false;return}
+ try{const s=JSON.parse(JSON.stringify(room.state));const r=E.apply(s,Object.assign({p:who},action));
+  if(!r.ok){if(as==null)toast(r.err);busy=false;return}
   const res=await rpc('bh_act',{p_code:room.code,p_expected:room.v,p_state:s});
   if(res.conflict){toast('اتحدّثت اللعبة، جرب تاني');const f=await rpc('bh_get',{p_code:room.code,p_since:-1});setRoom(f)}
   else{room.state=s;room.v=res.v;onNew(room)}
@@ -69,11 +81,13 @@ async function submit(action){
  busy=false;render()}
 // ---------- render
 function render(){
+ const ae=document.activeElement;if(ui.screen==='lobby'&&ae&&(ae.tagName==='SELECT'||ae.tagName==='INPUT')){ui.pend=true;return}
  const app=$('#app');
  if(ui.screen==='home')app.innerHTML=homeH();
  else if(ui.screen==='lobby')app.innerHTML=lobbyH();
  else app.innerHTML=gameH();
  bind();
+ if(ui.screen==='game'&&room&&room.state){stepTokens();botCheck()}
 }
 function homeH(){return`<div class="screen on"><div class="bgpat"></div><div class="wrap"><div class="logo">${coin}<h1>بنك الحظ</h1><p>اشتري المدن · ابني الفنادق · أفلس صحابك</p></div>
 <div class="panel"><h3>اسمك</h3><input id="nm" maxlength="20" placeholder="اكتب اسمك" value="${esc(ui.name)}"></div>
@@ -81,7 +95,7 @@ function homeH(){return`<div class="screen on"><div class="bgpat"></div><div cla
 <div class="row" style="display:flex;gap:8px"><input id="jc" maxlength="6" placeholder="كود الغرفة" value="${esc(ui.joinCode)}" style="direction:ltr;letter-spacing:4px;text-transform:uppercase"><button class="btn alt" data-do="join" style="padding:10px 22px">ادخل</button></div>
 <button class="btn alt sm" data-do="rules" style="align-self:center">طريقة اللعب</button></div></div>`}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function lobbyH(){const host=room.host===uid,S=Object.assign({cash:15000,maxRounds:0,auction:true},room.settings);
+function lobbyH(){const host=room.host===uid,S=Object.assign({cash:15000,maxRounds:0,auction:true,bots:0},room.settings);const nb=Number(S.bots)||0,tot=room.members.length+nb;
  const sel=(k,opts,cur)=>`<select data-set="${k}" ${host?'':'disabled'}>${opts.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`;
  return`<div class="screen on"><div class="bgpat"></div><div class="wrap lob"><div class="lobbyL">
 <div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>كود الغرفة · شاركه مع صحابك</h3><div class="code">${room.code}</div>
@@ -90,15 +104,19 @@ function lobbyH(){const host=room.host===uid,S=Object.assign({cash:15000,maxRoun
 <div class="opt">الفلوس الابتدائية${sel('cash',[[10000,'10,000'],[15000,'15,000'],[20000,'20,000'],[30000,'30,000']],S.cash)}</div>
 <div class="opt">نهاية اللعبة${sel('maxRounds',[[0,'آخر لاعب يفضل'],[20,'20 جولة'],[40,'40 جولة'],[60,'60 جولة']],S.maxRounds)}</div>
 <div class="opt">المزاد على العقار${sel('auction',[[true,'شغال'],[false,'مقفول']],S.auction)}</div></div></div></div>
-<div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>اللاعبين (${room.members.length} من 6)</h3>
-${room.members.map((m,k)=>`<div class="pl">${pawn(PC[k])}<div class="nm">${esc(m.name)}${m.uid===uid?' (انت)':''}</div>${m.uid===room.host?'<span class="tag host">المضيف</span>':''}</div>`).join('')}
-${room.members.length<6?`<div class="pl" style="opacity:.5">${pawn('#35507a')}<div class="nm">في انتظار لاعب…</div></div>`:''}</div>
-${host?`<button class="btn red" data-do="start" style="font-size:18px" ${room.members.length<2?'disabled':''}>ابدأ اللعبة</button>`:'<div class="panel" style="text-align:center;color:var(--mut)">في انتظار المضيف يبدأ اللعبة…</div>'}</div></div></div></div>`}
+<div style="display:flex;flex-direction:column;gap:8px"><div class="panel"><h3>اللاعبين (${tot} من 6)</h3>
+${room.members.map((m,k)=>`<div class="pl">${char(k)}<div class="nm">${esc(m.name)}${m.uid===uid?' (انت)':''}</div>${m.uid===room.host?'<span class="tag host">المضيف</span>':''}</div>`).join('')}
+${Array.from({length:nb},(_,j)=>`<div class="pl">${char(room.members.length+j)}<div class="nm">روبوت ${j+1}</div><span class="tag">روبوت</span></div>`).join('')}
+${host?`<div class="row" style="display:flex;gap:6px;padding-top:6px"><button class="btn alt sm" style="flex:1" data-bot="1" ${tot>=6||nb>=2?'disabled':''}>+ روبوت</button><button class="btn alt sm" style="flex:1" data-bot="-1" ${nb<=0?'disabled':''}>- روبوت</button></div>`:''}
+${tot<6?`<div class="pl" style="opacity:.5">${char(-1)}<div class="nm">في انتظار لاعب…</div></div>`:''}</div>
+${host?`<button class="btn red" data-do="start" style="font-size:18px" ${tot<2?'disabled':''}>ابدأ اللعبة</button>`:'<div class="panel" style="text-align:center;color:var(--mut)">في انتظار المضيف يبدأ اللعبة…</div>'}</div></div></div></div>`}
+const HOUSE=`<svg viewBox="0 0 12 11"><path d="M1 5.5L6 1l5 4.5V10H1z" fill="#2fbf5b" stroke="#0a4a1f" stroke-width="1"/><rect x="5" y="6.5" width="2.2" height="3.5" fill="#0a4a1f"/></svg>`;
+const HOTEL=`<svg viewBox="0 0 26 12" class="htl"><rect x="2" y="1" width="22" height="10" rx="1" fill="#e5484d" stroke="#6b0f13" stroke-width="1"/><g fill="#ffe9a8"><rect x="5" y="3" width="3" height="2.4"/><rect x="11.5" y="3" width="3" height="2.4"/><rect x="18" y="3" width="3" height="2.4"/><rect x="5" y="7" width="3" height="2.4"/><rect x="18" y="7" width="3" height="2.4"/></g><rect x="11.5" y="7" width="3" height="4" fill="#6b0f13"/></svg>`;
 function sqH(i,s){const q=SQ[i],o=s.own[i];const corner=[0,10,20,30].includes(i);let h='';
- if(q.t==='prop'){h=`<div class="band" style="background:${GROUPS[q.g].c}">${o&&o.h?`<div class="hs">${o.h===5?'<i class="H"></i>':'<i></i>'.repeat(o.h)}</div>`:''}</div><div class="nm">${q.n}</div><div class="pr">${q.p}</div>`}
+ if(q.t==='prop'){h=`<div class="band" style="background:${GROUPS[q.g].c}">${o&&o.h?`<div class="hs">${o.h===5?HOTEL:HOUSE.repeat(o.h)}</div>`:''}</div><div class="nm">${q.n}</div><div class="pr">${q.p}</div>`}
  else h=`${icons[q.t]||''}<div class="nm" style="flex:none">${q.n}</div>${q.p?`<div class="pr">${q.p}</div>`:''}`;
  if(o)h+=`<div class="own" style="background:${PC[o.o]}"></div>`;
- const tk=s.players.map((p,k)=>!p.out&&p.pos===i?`<div class="tk" style="background:${PC[k]}"></div>`:'').join('');
+ const dp=ui.dpos||s.players.map(p=>p.pos);const tk=s.players.map((p,k)=>!p.out&&dp[k]===i?`<div class="tk ${ui.hop&&ui.hop[k]?'hop':''} ${s.turn===k&&s.phase!=='over'?'tkact':''}" style="--d:${k*.23}s">${char(k)}</div>`:'').join('');
  if(tk)h+=`<div class="tks">${tk}</div>`;
  const[r,c]=pos(i);return`<div class="sq ${corner?'corner':''} ${o&&o.m?'mort':''}" style="grid-row:${r};grid-column:${c}" data-sq="${i}">${h}</div>`}
 function pos(i){let r,c;if(i<=10){r=11;c=11-i}else if(i<=20){c=1;r=11-(i-10)}else if(i<=30){r=1;c=1+(i-20)}else{c=11;r=1+(i-30)}return[r,c]}
@@ -110,7 +128,7 @@ function gameH(){const s=room.state,cp=s.players[s.turn],mine=s.turn===me;
  const board=SQ.map((_,i)=>sqH(i,s)).join('');
  const plist=s.players.map((p,k)=>{const mini=E.ownedBy(s,k).map(i=>`<i style="background:${SQ[i].g?GROUPS[SQ[i].g].c:'#889'};${s.own[i].m?'opacity:.3':''}"></i>`).join('');
   const m=room.members[k];const idle=m&&m.idle>40&&k!==me&&!p.out;
-  return`<div class="prow ${k===s.turn?'turn':''} ${p.out?'out':''} ${k===me?'me':''}">${pawn(PC[k]).replace('class="pawn"','class="pawn"')}<div class="n">${esc(p.name)}${p.jail?' (سجن)':''}${idle?' (غايب)':''}</div><div class="mini">${mini}</div><div class="m">${fmt(p.cash)}</div></div>`}).join('');
+  return`<div class="prow ${k===s.turn?'turn':''} ${p.out?'out':''} ${k===me?'me':''}">${char(k)}<div class="n">${esc(p.name)}${p.jail?' (سجن)':''}${idle?' (غايب)':''}</div><div class="mini">${mini}</div><div class="m">${fmt(p.cash)}</div></div>`}).join('');
  return`<div class="screen on" id="s-game"><div class="bgpat"></div><div class="boardwrap"><div class="board">${board}${center}</div></div>
  <div class="side"><div class="plist">${plist}</div>${actH(s,cp,mine)}<div class="logb">${s.log.slice(-4).map(l=>`<div>${l}</div>`).join('')}</div>
  <div class="row" style="display:flex;gap:6px"><button class="btn alt sm" style="flex:1" data-do="props">عقاراتي</button><button class="btn alt sm" style="flex:1" data-do="trade">تبادل${s.trade&&s.trade.to===me?' •':''}</button><button class="btn alt sm" style="flex:1" data-do="menu">القائمة</button></div></div>
@@ -172,11 +190,12 @@ function bind(){
  g('[data-do]').forEach(e=>e.onclick=()=>doIt(e.dataset.do));
  g('[data-a]').forEach(e=>e.onclick=()=>{const a={t:e.dataset.a};if(e.dataset.i!=null)a.i=+e.dataset.i;if(['buy','decline','roll','endTurn','payDebt','accept','reject','bankrupt','passBid'].includes(a.t)||ui.modal&&ui.modal.t!=='props')ui.modal=(a.t==='buy'||a.t==='decline'||a.t==='bankrupt')?null:ui.modal;
   if(a.t==='accept'||a.t==='reject'||a.t==='bankrupt')ui.modal=null;submit(a)});
+ g('[data-bot]').forEach(e=>e.onclick=()=>{const n=Math.max(0,Math.min(2,(Number(room.settings.bots)||0)+Number(e.dataset.bot)));if(room.members.length+n<=6)saveSettings({bots:n})});
  g('[data-bid]').forEach(e=>e.onclick=()=>submit({t:'bid',amt:+e.dataset.bid}));
  g('[data-afk]').forEach(e=>e.onclick=()=>submit({t:'afk',target:+e.dataset.afk}));
  g('[data-sq]').forEach(e=>e.onclick=()=>{ui.modal={t:'sq',i:+e.dataset.sq};render()});
  const bg=document.querySelector('[data-bg]');if(bg)bg.onclick=ev=>{if(ev.target===bg&&room&&room.state&&room.state.phase!=='over'&&room.state.phase!=='auction'){ui.modal=null;render()}};
- g('[data-set]').forEach(e=>e.onchange=()=>{let v=e.value;if(v==='true')v=true;else if(v==='false')v=false;else v=Number(v);saveSettings({[e.dataset.set]:v})});
+ g('[data-set]').forEach(e=>{e.onblur=()=>{if(ui.pend){ui.pend=false;render()}};e.onchange=()=>{e.blur();let v=e.value;if(v==='true')v=true;else if(v==='false')v=false;else v=Number(v);saveSettings({[e.dataset.set]:v})}});
  const c=ui.compose;
  g('[data-tto]').forEach(e=>e.onchange=()=>{c.to=+e.value;c.rp=[];render()});
  g('[data-tc]').forEach(e=>e.onchange=()=>{c[e.dataset.tc]=Math.max(0,Math.floor(+e.value||0))});
@@ -194,12 +213,40 @@ function doIt(d){
  case 'closeroom':return closeRoom();
  case 'resign':if(confirm('تنسحب من اللعبة؟')){ui.modal=null;submit({t:'resign'})}return}
 }
+let botTimer=null,botKey='';
+const isBot=(s,k)=>String(s.players[k].id).startsWith('bot');
+function botActor(s){if(s.trade&&isBot(s,s.trade.to))return s.trade.to;
+ if(s.phase==='debt')return isBot(s,s.debt.pi)?s.debt.pi:-1;
+ if(s.phase==='auction')return s.auction.turn>=0&&isBot(s,s.auction.turn)?s.auction.turn:-1;
+ return isBot(s,s.turn)?s.turn:-1}
+function botCheck(){if(DEMO||!room||room.status==='lobby'||room.host!==uid)return;const s=room.state;if(!s||s.phase==='over')return;
+ const bi=botActor(s);if(bi<0)return;const key=room.v+':'+bi;if(key===botKey&&botTimer)return;botKey=key;clearTimeout(botTimer);
+ botTimer=setTimeout(()=>{botTimer=null;if(busy){botKey='';return botCheck()}const m=botMove(room.state,bi);if(m)submit(m,bi)},1200)}
+function botMove(s,i){const P=s.players[i];
+ if(s.trade&&s.trade.to===i)return{t:'reject'};
+ switch(s.phase){
+ case 'roll':return P.jail?(P.jc?{t:'jailCard'}:(P.cash>4000?{t:'payJail'}:{t:'roll'})):{t:'roll'};
+ case 'buy':{const q=SQ[s.buy.i];return P.cash-q.p>=600?{t:'buy'}:{t:'decline'}}
+ case 'auction':{const a=s.auction,q=SQ[a.i];const max=Math.min(P.cash-300,Math.floor(q.p*.9));const nb=a.bid+100;return nb<=max&&a.hi!==i?{t:'bid',amt:nb}:{t:'passBid'}}
+ case 'debt':{const d=s.debt;if(P.cash>=d.amt)return{t:'payDebt'};
+  const mine=E.ownedBy(s,i);for(const k of mine)if(E.canSell(s,i,k)==null)return{t:'sell',i:k};
+  for(const k of mine)if(!s.own[k].m&&!E.groupHasHouses(s,k))return{t:'mortgage',i:k};return{t:'bankrupt'}}
+ case 'act':{const mine=E.ownedBy(s,i);
+  for(const k of mine){const q=SQ[k];if(q.t==='prop'&&E.canBuild(s,i,k)==null&&P.cash-q.h>=1500)return{t:'build',i:k}}
+  for(const k of mine){if(s.own[k].m&&P.cash>E.unmortCost(k)+2500)return{t:'unmortgage',i:k}}
+  return{t:'endTurn'}}}
+ return null}
+function stepTokens(){const s=room.state;if(!ui.dpos){ui.dpos=s.players.map(p=>p.pos);return}
+ if(ui.stepT)return;const need=s.players.some((p,k)=>ui.dpos[k]!==p.pos);if(!need){if(ui.hop){ui.hop=null}return}
+ ui.stepT=setTimeout(()=>{ui.stepT=null;const s2=room&&room.state;if(!s2)return;ui.hop={};
+  s2.players.forEach((p,k)=>{if(ui.dpos[k]!==p.pos){const d=(p.pos-ui.dpos[k]+40)%40;if(d>14||p.jail&&p.pos===10)ui.dpos[k]=p.pos;else ui.dpos[k]=(ui.dpos[k]+1)%40;ui.hop[k]=true}});
+  render()},170)}
 function orient(){const p=window.innerHeight>window.innerWidth;document.body.classList.toggle('portrait',p)}
 window.addEventListener('resize',orient);orient();$('#rotx').onclick=()=>{document.body.classList.add('skiprot')};
 // ---------- boot
 async function boot(){
  if(DEMO){uid='me';const names=['أحمد','سارة','يوسف','ندى'];const g=E.newGame(names.map((n,i)=>({id:'u'+i,name:n})),{});
-  const set=(i,o,h)=>g.own[i]={o,h:h||0,m:false};set(1,0);set(3,0);set(6,1,2);set(8,1,2);set(9,1,2);set(21,3,1);set(23,3);set(5,2);set(11,2,3);set(37,0);set(39,0,4);set(26,1);
+  const set=(i,o,h)=>g.own[i]={o,h:h||0,m:false};set(1,0);set(3,0);set(6,1,2);set(8,1,2);set(9,1,2);set(21,3,1);set(23,3);set(5,2);set(11,2,3);set(37,0);set(39,0,5);set(26,1);
   g.players[0].pos=7;g.players[1].pos=21;g.players[2].pos=13;g.players[3].pos=34;g.players[0].cash=14480;g.dice=[4,3];g.phase=qs.get('phase')||'act';
   if(qs.get('phase')==='buy'){g.players[0].pos=16;g.buy={i:16}}
   g.log=['سارة رمى 6 ووقف على الأقصر','أحمد رمى 7 ووصل فرصة'];if(qs.has('card'))g.card={kind:'chance',x:'اذهب إلى القاهرة',pi:0};

@@ -85,3 +85,16 @@ input,select{font-family:inherit;font-size:16px;background:#0e1a2b;border:2px so
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 body.inroom.portrait:not(.skiprot) #rot{display:flex}
 @media(orientation:landscape) and (max-height:450px){.btn{padding:8px 10px;font-size:13px}.side{gap:4px}}
+
+.tk{position:relative;width:calc(var(--b)*.058);height:calc(var(--b)*.066);border:0;border-radius:0;box-shadow:none;margin:0 -.8%;animation:none;transform-origin:50% 100%}
+.tk .chr{width:100%;height:100%;display:block;animation:idle 1.6s ease-in-out infinite;animation-delay:var(--d);transform-origin:50% 100%;overflow:visible}
+.tk.tkact .chr{animation:jig .7s ease-in-out infinite}
+.tk.tkact::before{content:"";position:absolute;left:5%;right:5%;bottom:0;height:22%;border-radius:50%;background:radial-gradient(#f0b429cc,#f0b42900 70%)}
+.tk.hop .chr{animation:hop .17s ease-out}
+@keyframes idle{50%{transform:translateY(-9%) scaleY(1.04)}}
+@keyframes jig{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-16%) rotate(4deg) scale(1.08)}}
+@keyframes hop{0%{transform:translateY(0)}45%{transform:translateY(-55%) scale(1.15)}100%{transform:translateY(0)}}
+.tks{bottom:3%;z-index:4}
+.sq .hs{height:100%;inset:0;padding:1px 2px;align-items:flex-end;pointer-events:none}.sq .hs svg{height:88%;width:auto;max-width:23%;display:block;filter:drop-shadow(0 1px 0 #0006);animation:pop .3s}.sq .hs svg.htl{max-width:80%}
+.sq .band{height:33%}
+.prow .chr,.pl .chr{width:24px;height:28px;flex:none;animation:idle 1.8s ease-in-out infinite}.prow .chr{width:20px;height:24px}
